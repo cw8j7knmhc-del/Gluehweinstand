@@ -77,6 +77,15 @@
       ]
     },
     {
+      "id": "g-1796018541524-z6hfuj1wb8d-plydsxjxy29",
+      "name": "Schiwasser",
+      "category": "Getränke",
+      "price": 350,
+      "hasDeposit": false,
+      "color": "#852f3b",
+      "actions": []
+    },
+    {
       "id": "g-1795673842235-qxlxbkjlhme-4cgc86911z3",
       "name": "Berliner Luft",
       "category": "Getränke",
@@ -132,7 +141,7 @@
       "id": "g-1795763472208-yidipmgkwl-ao971ihsgvm",
       "name": "Bouteille Wein",
       "category": "Getränke",
-      "price": 1000,
+      "price": 1400,
       "hasDeposit": false,
       "color": "#68203e",
       "actions": []
@@ -159,7 +168,7 @@
       "id": "g-1795764060146-vywntyrki1f-xhcdhv2olci",
       "name": "FF Schinken Rahm",
       "category": "Speisen",
-      "price": 400,
+      "price": 600,
       "hasDeposit": false,
       "color": "#a85464",
       "actions": []
@@ -168,7 +177,7 @@
       "id": "g-1795764128275-b3x5ppodtbh-ld4pwuc6ev",
       "name": "FF Nutella",
       "category": "Speisen",
-      "price": 450,
+      "price": 550,
       "hasDeposit": false,
       "color": "#4f2c1e",
       "actions": []
@@ -186,9 +195,54 @@
       "id": "g-1795764207932-46tgnztm9nv-c1t3v6ujux9",
       "name": "FF Geschnetzelt",
       "category": "Speisen",
-      "price": 600,
+      "price": 750,
       "hasDeposit": false,
       "color": "#95502a",
+      "actions": []
+    },
+    {
+      "id": "g-1796018400131-q8da47fl0j8-q7k279lgczc",
+      "name": "FF Rahm",
+      "category": "Speisen",
+      "price": 550,
+      "hasDeposit": false,
+      "color": "#852f3b",
+      "actions": []
+    },
+    {
+      "id": "g-1796018420396-ez5cycdp9zi-zhgadvxqfy",
+      "name": "Currywurst mit Semmel",
+      "category": "Speisen",
+      "price": 600,
+      "hasDeposit": false,
+      "color": "#852f3b",
+      "actions": []
+    },
+    {
+      "id": "g-1796018455028-kh7a2o45xs-9z9sqmzwbdm",
+      "name": "Käsekrainer Hot Dog",
+      "category": "Speisen",
+      "price": 600,
+      "hasDeposit": false,
+      "color": "#852f3b",
+      "actions": []
+    },
+    {
+      "id": "g-1796018477244-5zh25cm0bwp-lduywcong4d",
+      "name": "Hot Dog",
+      "category": "Speisen",
+      "price": 450,
+      "hasDeposit": false,
+      "color": "#852f3b",
+      "actions": []
+    },
+    {
+      "id": "g-1796018489940-ia2wykfejfb-1rie9a0xeoh",
+      "name": "Frankfurter/Debreziner",
+      "category": "Speisen",
+      "price": 450,
+      "hasDeposit": false,
+      "color": "#852f3b",
       "actions": []
     }
   ],
