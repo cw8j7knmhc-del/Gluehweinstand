@@ -357,7 +357,7 @@ body.night-mode .number-preview{color:#a0edb9}
 @media(max-height:500px){#numberOverlay .number-modal{padding:9px}.number-keys button{height:37px;min-height:37px;font-size:20px}#numberValue{min-height:44px;font-size:25px;padding:6px}.number-tools button{min-height:38px}#numberContext{margin:2px 0}}
 
 
-/* V1.2 – Pfand direkt in der Abrechnung */
+/* V1.2.1 – Pfand direkt in der Abrechnung */
 #paymentPane .deposit-line{display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;-webkit-justify-content:space-between;justify-content:space-between;gap:0;margin:4px 0;min-width:0}
 #paymentPane .deposit-line.hidden{display:none!important}
 #paymentPane .deposit-line-label{-webkit-flex:1 1 0%;flex:1 1 0%;min-width:0;margin-right:5px;font-size:14px;line-height:1.2;overflow-wrap:break-word}
@@ -368,7 +368,7 @@ body.night-mode .number-preview{color:#a0edb9}
 #paymentPane .deposit-amount{min-width:75px;text-align:right;margin-left:8px;white-space:nowrap;font-variant-numeric:tabular-nums;font-size:14px}
 @media(max-width:360px){#paymentPane .deposit-line-label,#paymentPane .deposit-amount{font-size:12px}#paymentPane .deposit-amount{min-width:58px;margin-left:4px}#paymentPane .deposit-stepper .num{min-width:24px}}
 
-/* V1.2 – Handy: kein horizontaler Seitenüberlauf */
+/* V1.2.1 – Handy: kein horizontaler Seitenüberlauf */
 html,body[data-variant="mobile"]{width:100%;max-width:100%;overflow-x:hidden;box-sizing:border-box}
 html{overscroll-behavior-x:none}
 body[data-variant="mobile"]{margin:0 auto;max-width:520px}
@@ -409,12 +409,82 @@ body[data-variant="mobile"] #paymentPane .deposit-amount{min-width:58px;max-widt
 body[data-variant="mobile"] #paymentPane .deposit-stepper .num{min-width:24px}
 @media(max-width:330px){body[data-variant="mobile"] #sale #drinks{grid-template-columns:repeat(2,minmax(0,1fr))!important}body[data-variant="mobile"] #paymentPane .deposit-line{flex-wrap:wrap}body[data-variant="mobile"] #paymentPane .deposit-line-label{flex:0 0 100%;margin-bottom:3px}}
 
-/* V1.2 – Statistik: flex fallback explicitly replaced by two-column grid. */
+/* V1.2.1 – Statistik: flex fallback explicitly replaced by two-column grid. */
 body[data-variant="mobile"] #stats #metrics.metrics{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;grid-auto-flow:row;gap:8px;width:100%;min-width:0;margin:14px 0}
 body[data-variant="mobile"] #stats #metrics .metric{grid-column:auto!important;width:auto;min-width:0;max-width:100%;margin:0;padding:12px 10px;display:flex;flex-direction:column;justify-content:space-between;overflow-wrap:normal;word-break:normal}
 body[data-variant="mobile"] #stats #metrics .metric small{font-size:13px;line-height:1.3;white-space:normal;overflow-wrap:normal;word-break:normal}
 body[data-variant="mobile"] #stats #metrics .metric strong{font-size:clamp(16px,5.4vw,24px);line-height:1.25;white-space:normal;overflow-wrap:normal;word-break:normal;font-variant-numeric:tabular-nums;margin-top:6px}
-</style><link rel="stylesheet" href="./tiles-v032.css"></head><body class="mobile-layout" data-variant="mobile"><div id="versionBootStatus" style="padding:8px 12px;background:#fff3dc;color:#342617;font:14px Arial,sans-serif">Kasse wird gestartet. Falls sie nicht startet: <a href="./recovery.html?variant=mobile" style="color:#852f3b;text-decoration:underline">Notfallseite öffnen</a>.</div><header><h1>Veranstaltungskasse <small>V1.2 Handy</small></h1><span class="pill" id="offline">Offline-Status</span></header><div id="testBanner" class="hidden">TESTMODUS – keine echten Buchungen<button id="stopTest" type="button">Testmodus beenden</button></div><main>
+</style><link rel="stylesheet" href="./tiles-v032.css"><style>
+/* V1.2.1: final dark-mode contrast layer, scoped to night mode.
+   Keep the per-product artwork, inline product colours and colour previews. */
+html.night-mode{color-scheme:dark; background:#18181b!important}
+body.night-mode{--line:#52525b;--red:#a9485b;--green:#9ee6b1;color:#f5f3f1!important;background:#18181b!important}
+body.night-mode main,body.night-mode #sale,body.night-mode #stats,body.night-mode #settings{color:#f5f3f1;background:#18181b}
+body.night-mode .panel,body.night-mode .action-modal,body.night-mode .drink-tile,body.night-mode nav{background:#27272c;color:#f5f3f1;border-color:#52525b}
+body.night-mode .action-line,body.night-mode .metric,body.night-mode .recent-detail,body.night-mode .park-card,body.night-mode #checkoutBar{background:#33333a;color:#f5f3f1;border-color:#585861}
+body.night-mode .muted,body.night-mode .settings-head,body.night-mode .item-count,body.night-mode .category-arrow,body.night-mode .category-text small,body.night-mode .metric small,body.night-mode .profile-stat-values,body.night-mode .history110-section .muted{color:#d0cfd4}
+body.night-mode small{color:#d0cfd4}
+body.night-mode .drink small{color:inherit}
+body.night-mode input:not([type="color"]):not(.product-name-input),body.night-mode select,body.night-mode textarea{background:#303037;color:#f5f3f1;border-color:#72727d}
+body.night-mode input::-webkit-input-placeholder,body.night-mode textarea::-webkit-input-placeholder{color:#c0bec7;opacity:1}
+body.night-mode input::placeholder,body.night-mode textarea::placeholder{color:#c0bec7;opacity:1}
+body.night-mode select option,body.night-mode select optgroup{background:#303037;color:#f5f3f1}
+body.night-mode input[type="checkbox"],body.night-mode input[type="radio"],body.night-mode input[type="range"]{accent-color:#70ca95}
+body.night-mode header #profileSelect{background:#303037!important;color:#fff!important;border-color:#88818a!important}
+body.night-mode header label,body.night-mode header small{color:#fff}
+body.night-mode header .pill{background:#393137;color:#fff;border:1px solid #82737a}
+body.night-mode button:not(.drink):not(.primary):not(.action-more):not(.color-button):not(.product-name-input){background:#34343b;color:#f5f3f1;border-color:#696974}
+body.night-mode button.primary,body.night-mode nav button.active,body.night-mode .product-category-bar button[aria-pressed="true"],body.night-mode .stock-mode-button[aria-pressed="true"]{background:#a9485b!important;color:#fff!important;border-color:#c97888!important}
+body.night-mode nav button:not(.active){background:#303037;color:#ece9ee;border-color:#52525b}
+body.night-mode #settings .category-toggle,body.night-mode #profilePanel .profile-heading,body.night-mode #profilePanel .profile-section-toggle{background:#303037;color:#f5f3f1;border-color:#52525b}
+body.night-mode #settings .category-toggle .ui-icon,body.night-mode #settings .category-arrow{color:#d0cfd4}
+body.night-mode .setting-category,body.night-mode .category-body,body.night-mode .settings-row,body.night-mode .pref-group,body.night-mode .action-setting,body.night-mode .category-editor,body.night-mode #profilePanel .profile-card,body.night-mode #profilePanel .profile-editor,body.night-mode #profilePanel .profile-products label,body.night-mode #stats .stats-profile-totals,body.night-mode #stats .profile-stat-row,body.night-mode .history110-section,body.night-mode .history110-card,body.night-mode .row,body.night-mode .sum,body.night-mode .park-entry{border-color:#565660}
+body.night-mode #settings #addProduct,body.night-mode #settings .add-product,body.night-mode #settings .settings-main>.step,body.night-mode #profilePanel .profile-delete,body.night-mode #settings .settings-extra .delete-product,body.night-mode #stats #deleteDay{color:#ffb4bc!important;border-color:#b56e7a!important;background:#383038!important}
+body.night-mode #stats #deleteYes{background:#a33c46!important;color:#fff!important;border-color:#c7777d!important}
+body.night-mode #settings .settings-main .deposit-toggle[aria-pressed="true"]{background:#214737;color:#c1f1d0;border-color:#71a283}
+body.night-mode #settings .settings-main .deposit-toggle[aria-pressed="false"]{background:#3a3a42;color:#f5f3f1;border-color:#72727d}
+body.night-mode #sale #drinks .drink-controls{background:#2b2b31;color:#f5f3f1}
+body.night-mode #sale #drinks .drink-controls button{background:transparent;color:#f5f3f1;border-color:transparent}
+body.night-mode #sale #drinks .drink-controls .num{color:#e2dfe5}
+body.night-mode #sale #drinks .drink-tile.selected .drink-controls{background:#214732;color:#c8f4d7}
+body.night-mode #sale #drinks .drink-tile.selected .drink-controls .num,body.night-mode #sale #drinks .drink-tile.selected .drink-controls button{color:#c8f4d7;background:transparent}
+body.night-mode #sale #drinks .drink-controls button:disabled{color:#a7a5ae;opacity:.7}
+body.night-mode #sale #drinks .sold-out .drink{background:#62626a!important;color:#fff!important}
+body.night-mode #paymentPane #basketDetails,body.night-mode #paymentPane #basketToggle{background:transparent;color:#f5f3f1;border-color:#565660}
+body.night-mode #paymentPane .basket-minus,body.night-mode #paymentPane .basket-minus.trash-position,body.night-mode #paymentPane #discard{color:#ffb4bc;background:transparent;border-color:#87535f}
+body.night-mode #paymentPane #undoLast,body.night-mode #paymentPane .mini-tool,body.night-mode #paymentPane #backToOrder,body.night-mode #paymentPane .tip-toggle{color:#f5f3f1;background:#34343b;border-color:#696974}
+body.night-mode #paymentPane .total{background:#42362a;color:#fff1d9;border-color:#9c8060}
+body.night-mode #paymentPane .change.pay-neutral{background:#33333a;color:#f5f3f1;border-color:#696974}
+body.night-mode #paymentPane .change.pay-neutral strong{color:#e2dfe5}
+body.night-mode #paymentPane .change.pay-short{background:#54272c;color:#ffd9df;border-color:#b36b75}
+body.night-mode #paymentPane .change.pay-short strong{color:#ffd9df}
+body.night-mode #paymentPane .change.pay-ready{background:#214732;color:#c8f4d7;border-color:#71a283}
+body.night-mode #paymentPane .change.pay-ready strong{color:#c8f4d7}
+body.night-mode #paymentPane .change.pay-refund{background:#28425b;color:#d0e7ff;border-color:#7299be}
+body.night-mode #paymentPane .change.pay-refund strong{color:#d0e7ff}
+body.night-mode #paymentPane #paymentState{color:inherit;opacity:1}
+body.night-mode #paymentPane #cashOpen,body.night-mode #numberValue{background:#303037;color:#fff;border-color:#72727d}
+body.night-mode #paymentPane #cashOpen svg,body.night-mode #paymentPane #cashOpen.empty #cashDisplay{color:#d0cfd4}
+body.night-mode #paymentPane .cashkeys button.note-5{background:#555e65;color:#fff;border-color:#879099}
+body.night-mode #paymentPane .cashkeys button.note-10{background:#963e39;color:#fff;border-color:#c97670}
+body.night-mode #paymentPane .cashkeys button.note-20{background:#346591;color:#fff;border-color:#7199ba}
+body.night-mode #paymentPane .cashkeys button.note-50{background:#8c521f;color:#fff;border-color:#c09061}
+body.night-mode #paymentPane .cashkeys button.note-100{background:#326743;color:#fff;border-color:#6fa180}
+body.night-mode #paymentPane .cashkeys button.note-200{background:#6e6024;color:#fff;border-color:#ad9d58}
+body.night-mode #paymentPane .cashkeys button.note-500{background:#735286;color:#fff;border-color:#a98cbb}
+body.night-mode #paymentPane #finish:not(:disabled),body.night-mode #numberOK:not(:disabled),body.night-mode #exact.quick110-armed{background:#237047!important;color:#fff!important;border-color:#77c695!important}
+body.night-mode #paymentPane #finish:disabled{background:#44444c!important;color:#d0cfd4!important;border-color:#66666f!important;opacity:1}
+body.night-mode .status,body.night-mode #cashFeedback,body.night-mode #drinkFeedback,body.night-mode .number-preview{color:#a6efbd}
+body.night-mode .error,body.night-mode .status.error,body.night-mode #numberError,body.night-mode #pinError{color:#ffb4bc}
+body.night-mode .rank-track{background:#505059}
+body.night-mode .rank-fill{background:#e28698}
+body.night-mode #tipQuick .tip-choice small{color:inherit;opacity:1}
+body.night-mode #saleSuccess{background:#214732;color:#e5fff0;border-color:#77c695}
+body.night-mode #saleSuccess small{color:#c8f4d7}
+body.night-mode #testBanner{background:#e6c16a;color:#493400}
+body.night-mode #testBanner button{background:#493400;color:#fff;border-color:#493400}
+body.night-mode button:focus-visible,body.night-mode input:focus-visible,body.night-mode select:focus-visible,body.night-mode textarea:focus-visible{outline:2px solid #a6efbd;outline-offset:2px}
+</style></head><body class="mobile-layout" data-variant="mobile"><div id="versionBootStatus" style="padding:8px 12px;background:#fff3dc;color:#342617;font:14px Arial,sans-serif">Kasse wird gestartet. Falls sie nicht startet: <a href="./recovery.html?variant=mobile" style="color:#852f3b;text-decoration:underline">Notfallseite öffnen</a>.</div><header><h1>Veranstaltungskasse <small>V1.2.1 Handy</small></h1><span class="pill" id="offline">Offline-Status</span></header><div id="testBanner" class="hidden">TESTMODUS – keine echten Buchungen<button id="stopTest" type="button">Testmodus beenden</button></div><main>
 <section id="sale" class="layout"><div id="orderPane"><div class="panel"><h2 class="drinks-heading">Produkte <span id="drinkFeedback" aria-live="polite"></span><span id="itemCount" class="item-count"></span></h2><div id="drinks" class="drinks"></div></div></div>
 <div id="paymentPane"><div class="panel"><button id="backToOrder" class="back-link">‹ Zur Bestellung</button><div class="payment-heading"><h2>Abrechnung</h2><div class="heading-tools"><button id="undoLast" type="button" class="undo-small" aria-label="Letzten Verkauf rückgängig machen" title="Letzten Verkauf rückgängig machen" disabled><svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 5 3 11l6 6M3 11h12a5 5 0 0 1 0 10"/></svg><span>Rückgängig</span></button><button id="parkOrder" type="button" class="mini-tool" title="Bestellung parken" aria-label="Bestellung parken"><svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg><span>Parken</span></button></div></div><div id="basketDetails" aria-label="Aktuelle Bestellung"></div><div class="sum"><span>Produkte</span><b id="drinkSum"></b></div><div class="sum deposit-line"><span class="deposit-line-label">Bechereinsatz <small id="depositLabel"></small></span><div class="deposit-stepper"><button type="button" class="step" id="outMinus" aria-label="Ausgegebene Becher minus">−</button><span class="num" id="out"></span><button type="button" class="step" id="outPlus" aria-label="Ausgegebene Becher plus">+</button></div><b id="outSum" class="deposit-amount"></b></div><div class="sum deposit-line"><span class="deposit-line-label">Pfandrückgabe</span><div class="deposit-stepper"><button type="button" class="step" id="backMinus" aria-label="Retournierte Becher minus">−</button><span class="num" id="back"></span><button type="button" class="step" id="backPlus" aria-label="Retournierte Becher plus">+</button></div><b id="backSum" class="deposit-amount"></b></div><div class="sum hidden" id="tipRow"><span>Trinkgeld</span><b id="tipSum"></b><button type="button" id="tipClear" class="basket-minus" aria-label="Trinkgeld entfernen" title="Trinkgeld entfernen">×</button></div><div class="total"><span id="totalLabel">Zu bezahlen</span><strong id="total"></strong></div><div id="cashArea"><label for="cashOpen">Geld erhalten (€)<span id="cashFeedback" aria-live="polite"></span></label><input id="cash" type="hidden"><button type="button" id="cashOpen" aria-label="Erhaltenes Geld eingeben" aria-haspopup="dialog"><span id="cashDisplay">0,00</span><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8M8 11h1m6 0h1M8 15h1m6 0h1M8 19h1m6 0h1"/></svg></button><div class="cashkeys" id="cashkeys"></div><div class="cash-extra"><button class="wide" id="clearCash">Geld löschen</button><button class="wide" id="exact">Passend bezahlt</button></div></div><div class="change" id="changeBox"><div class="tip-heading"><span id="changeLabel">Retourgeld</span><button type="button" id="tipToggle" class="tip-toggle" aria-expanded="false" aria-controls="tipPanel">Trinkgeld</button></div><strong id="change">–</strong><small id="paymentState" aria-live="polite"></small><div id="tipPanel" class="hidden"><div id="tipQuick" class="tip-quick"></div><p id="tipHelp"></p><button type="button" id="tipCustom" class="wide" aria-haspopup="dialog">Individuellen Gesamtbetrag eingeben</button><button type="button" id="tipKeep" class="wide">Stimmt so – kein Retourgeld</button></div></div><button class="primary wide" id="finish">Verkauf abschließen</button><button class="wide" id="discard"><svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg> Bestellung löschen</button><div id="status" class="status" role="status"></div></div><div id="parkPanel" class="panel hidden"><h2>Geparkte Bestellungen (<span id="parkCount">0</span>)</h2><p id="parkInfo" class="muted"></p><div id="parkEntries"></div></div></div><div id="checkoutBar"><div><small id="checkoutLabel">Zu bezahlen</small><strong id="checkoutTotal">0,00 €</strong></div><button id="toPayment" type="button" class="primary">Zur Abrechnung ›</button></div></section>
 <section id="stats" class="hidden"><div class="panel"><h2>Tagesstatistik</h2><label for="date">Verkaufstag</label><input type="date" id="date"><div id="metrics" class="metrics" style="margin-top:14px"></div><h3>Verkaufte Produkte</h3><div id="sales"></div><h3 style="margin-top:16px">Topseller</h3><label for="rankBy">Sortieren nach</label><select id="rankBy"><option value="qty">Verkaufte Stückzahl</option><option value="revenue">Produktumsatz</option></select><div id="ranking"></div><div id="cupStats" style="margin:14px 0"></div><div class="export"><button id="exportSummary" class="primary">Produktliste als CSV</button><button id="exportAll">Einzelne Vorgänge als CSV</button></div><p class="muted">CSV-Dateien sind mit Excel kompatibel (Semikolon, UTF-8). Bitte regelmäßig exportieren; lokale Browserdaten können gelöscht werden.</p><button id="deleteDay" type="button" class="wide" style="color:#a52626;border-color:#cfa6a6">Tagesstatistik löschen</button><div id="deleteConfirm" class="hidden"><p id="deleteQuestion"></p><button id="deleteYes" class="wide" style="background:#a52626;color:white">Endgültig löschen</button><button id="deleteNo" class="wide">Abbrechen</button></div><div id="csvFallbackBox" class="hidden"><p>CSV zum Kopieren (älterer Browser)</p><textarea id="csvFallback" readonly style="width:100%;height:180px"></textarea></div><p id="deleteDayStatus" class="status" role="status" aria-live="polite"></p></div></section>

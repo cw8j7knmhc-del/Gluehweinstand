@@ -1,9 +1,9 @@
 /* Veranstaltungskasse V1.2 – unabhängige Versionsverwaltung, ES5 */
 (function(w,d){
 'use strict';
-var KEY='veranstaltungskasse.v0.data',DRAFT='veranstaltungskasse.v02.draft',PIN='veranstaltungskasse.release.selection',BACKUP='veranstaltungskasse.release.backup',LATEST='1.2',CURRENT='latest';
+var KEY='veranstaltungskasse.v0.data',DRAFT='veranstaltungskasse.v02.draft',PIN='veranstaltungskasse.release.selection',BACKUP='veranstaltungskasse.release.backup',LATEST='1.2.1',CURRENT='latest';
 var variants={'pc':'index.html','mobile':'mobile.html','legacy':'legacy.html','legacy-safari':'legacy-safari.html'};
-var releases=[{id:'latest',label:'V1.2 – aktuell'},{id:'1.1.1',label:'V1.1.1 – bewährter Rückfallstand'},{id:'1.1',label:'V1.1 – älterer Stand (Schnellabschluss nicht korrigiert)'}];
+var releases=[{id:'latest',label:'V1.2.1 – aktuell'},{id:'1.1.1',label:'V1.1.1 – bewährter Rückfallstand'},{id:'1.1',label:'V1.1 – älterer Stand (Schnellabschluss nicht korrigiert)'}];
 function own(o,k){return Object.prototype.hasOwnProperty.call(o,k);}
 function variant(v){return own(variants,v)?v:'pc';}
 function valid(v){return releases.some(function(r){return r.id===v;});}
@@ -25,7 +25,7 @@ function assets(v,k){return [file(v,k),core(v,k),'versions-v120.js','tiles-v032.
 function check(v,k,done){
 if(!valid(v)){done('Unbekannte Version');return;}
 var files=assets(v,k),sw=w.navigator.serviceWorker;
-if(sw&&sw.controller&&w.MessageChannel){var ch=new MessageChannel(),finished=false,timer=w.setTimeout(function(){if(!finished){finished=true;done('Offline-Sicherung konnte nicht bestätigt werden. Erst V1.2 vollständig installieren.');}},5000);ch.port1.onmessage=function(e){if(finished)return;finished=true;w.clearTimeout(timer);ch.port1.close();var r=e.data;done(r&&r.ok?null:'Diese Version ist noch nicht vollständig offline gespeichert. Erst V1.2 vollständig installieren.');};try{sw.controller.postMessage({type:'VERIFY_RELEASE_120',files:files},[ch.port2]);}catch(e){w.clearTimeout(timer);finished=true;done('Offline-Prüfung fehlgeschlagen');}return;}
+if(sw&&sw.controller&&w.MessageChannel){var ch=new MessageChannel(),finished=false,timer=w.setTimeout(function(){if(!finished){finished=true;done('Offline-Sicherung konnte nicht bestätigt werden. Erst V1.2.1 vollständig installieren.');}},5000);ch.port1.onmessage=function(e){if(finished)return;finished=true;w.clearTimeout(timer);ch.port1.close();var r=e.data;done(r&&r.ok?null:'Diese Version ist noch nicht vollständig offline gespeichert. Erst V1.2.1 vollständig installieren.');};try{sw.controller.postMessage({type:'VERIFY_RELEASE_120',files:files},[ch.port2]);}catch(e){w.clearTimeout(timer);finished=true;done('Offline-Prüfung fehlgeschlagen');}return;}
 var ac=w.applicationCache;if((k==='legacy'||k==='legacy-safari')&&ac&&(ac.status===1||ac.status===4)){done(null,'legacy');return;}
 if(w.navigator.onLine===false){done('Keine bestätigte Offline-Sicherung vorhanden');return;}
 if(k==='legacy'||k==='legacy-safari'){done('AppCache noch nicht bereit. Kasse und Notfallseite zuerst online öffnen.');return;}
