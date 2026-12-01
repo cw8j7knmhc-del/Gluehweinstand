@@ -1,10 +1,34 @@
 CACHE MANIFEST
-# veranstaltungskasse 1.1.1
+# veranstaltungskasse 1.2.0 – vollständige Rückfallversionen
 CACHE:
+index.html
+mobile.html
+legacy.html
 legacy-safari.html
-icon.svg
-core-v111-safari.js
+release-1-1-1-index.html
+release-1-1-1-mobile.html
+release-1-1-1-legacy.html
+release-1-1-1-legacy-safari.html
+release-1-1-index.html
+release-1-1-mobile.html
+release-1-1-legacy.html
+release-1-1-legacy-safari.html
+core-v120.js
+core-v120-safari.js
+core-v111-archive.js
+core-v111-archive-safari.js
+core-v110-archive.js
+core-v110-archive-safari.js
+versions-v120.js
+recovery.html
+manifest.webmanifest
+mobile.webmanifest
 tiles-v032.css
+icon.svg
 apple-touch-icon.png
+recovery.html?variant=pc
+recovery.html?variant=mobile
+recovery.html?variant=legacy
+recovery.html?variant=legacy-safari
 NETWORK:
 *
