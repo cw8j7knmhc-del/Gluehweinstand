@@ -1,5 +1,5 @@
 CACHE MANIFEST
-# veranstaltungskasse 1.2.1 – vollständige Rückfallversionen
+# veranstaltungskasse 1.2.2 – vollständige Rückfallversionen
 CACHE:
 index.html
 mobile.html
@@ -13,8 +13,8 @@ release-1-1-index.html
 release-1-1-mobile.html
 release-1-1-legacy.html
 release-1-1-legacy-safari.html
-core-v120.js
-core-v120-safari.js
+core-v122.js
+core-v122-safari.js
 core-v111-archive.js
 core-v111-archive-safari.js
 core-v110-archive.js

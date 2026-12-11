@@ -1,0 +1,5 @@
+# V1.2.2 – iPad-Querformat
+
+Die bisherige Hochformatlogik bleibt bestehen. Neue Klasse ipad-land122 nur bei aktiver Kassenansicht, Querformat, Mindestbreite 800 und Mindesthöhe 480 CSS-Pixel sowie iPad-Erkennung (Standard) oder Legacy. Handy-Version und Desktop-Standard bleiben unverändert. Links 65,5 % Produktbereich, rechts 34,5 % Abrechnung. Produktspalten dynamisch anhand verfügbarer Breite. Scrollfallback bei ungewöhnlich vielen Produkten, geparkten Bestellungen oder niedriger Höhe. Keine Änderungen an Buchungen oder Datenschema. Versionsverwaltung und Offline-Assets aktualisiert.
+
+8 isolierte Layoutlogik-Tests bestanden: Legacy-Querformat 1024×768 mit 24 Produkten, Rückkehr Hochformat, unveränderte Hochformateinstellungen, iPad mit Desktop-User-Agent, Desktop ausgeschlossen, Legacy erkannt, Statistik ausgeschlossen, Handy ausgeschlossen. JavaScript-Syntax geprüft. Tatsächliche Browserdarstellung, alte iPads und Pages-Live-Auslieferung nicht getestet. Hochformatvergleich auf Gerät empfohlen.
