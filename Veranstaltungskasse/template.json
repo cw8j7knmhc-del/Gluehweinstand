@@ -15,6 +15,15 @@
       "actions": []
     },
     {
+      "id": "g-1797015292794-21ajuiy3xjy-gyzkkkyd2tc",
+      "name": "Apfel Amaretto Punsch",
+      "category": "Getränke",
+      "price": 450,
+      "hasDeposit": true,
+      "color": "#852f3b",
+      "actions": []
+    },
+    {
       "id": "g2",
       "name": "Beerenpunsch",
       "category": "Getränke",
@@ -244,15 +253,6 @@
       "hasDeposit": false,
       "color": "#784b3e",
       "actions": []
-    },
-    {
-      "id": "g-1797015292794-21ajuiy3xjy-gyzkkkyd2tc",
-      "name": "Apfel Amaretto Punsch",
-      "category": "Getränke",
-      "price": 450,
-      "hasDeposit": true,
-      "color": "#852f3b",
-      "actions": []
     }
   ],
   "deposit": 500,
@@ -274,8 +274,7 @@
         "g-wine-125",
         "g-1795763472208-yidipmgkwl-ao971ihsgvm",
         "g-1795765662061-yl8gzamewhf-vz7bp8msly",
-        "g-1795765685654-dhuppy5sauk-gg3er29tumn",
-        "g-1797015292794-21ajuiy3xjy-gyzkkkyd2tc"
+        "g-1795765685654-dhuppy5sauk-gg3er29tumn"
       ]
     },
     {
