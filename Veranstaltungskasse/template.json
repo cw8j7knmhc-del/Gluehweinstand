@@ -269,6 +269,7 @@
         "g5",
         "g6",
         "g-1795673829314-f7u9apshfhs-ouwdopihoh",
+        "g-1796018541524-z6hfuj1wb8d-plydsxjxy29",
         "g-1795673842235-qxlxbkjlhme-4cgc86911z3",
         "g-1795681489569-s7wsdouj9r-ixfzgmql2o",
         "g-1795697336120-b4se6a4l55q-sfw9495hccf",
@@ -276,7 +277,8 @@
         "g-1795763472208-yidipmgkwl-ao971ihsgvm",
         "g-1795765662061-yl8gzamewhf-vz7bp8msly",
         "g-1795765685654-dhuppy5sauk-gg3er29tumn"
-      ]
+      ],
+      "category": "Getränke"
     },
     {
       "id": "u-1795764276977-nm86w8lmkxm-zkhlzu3y3lg",
@@ -285,8 +287,14 @@
         "g-1795764060146-vywntyrki1f-xhcdhv2olci",
         "g-1795764128275-b3x5ppodtbh-ld4pwuc6ev",
         "g-1795764183843-no13thpkzw9-fww0vohxmyd",
-        "g-1795764207932-46tgnztm9nv-c1t3v6ujux9"
-      ]
+        "g-1795764207932-46tgnztm9nv-c1t3v6ujux9",
+        "g-1796018400131-q8da47fl0j8-q7k279lgczc",
+        "g-1796018420396-ez5cycdp9zi-zhgadvxqfy",
+        "g-1796018455028-kh7a2o45xs-9z9sqmzwbdm",
+        "g-1796018477244-5zh25cm0bwp-lduywcong4d",
+        "g-1796018489940-ia2wykfejfb-1rie9a0xeoh"
+      ],
+      "category": "Speisen"
     }
   ]
 }

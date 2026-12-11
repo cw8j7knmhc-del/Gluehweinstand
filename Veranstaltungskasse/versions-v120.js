@@ -1,15 +1,15 @@
 /* Veranstaltungskasse V1.2 – unabhängige Versionsverwaltung, ES5 */
 (function(w,d){
 'use strict';
-var KEY='veranstaltungskasse.v0.data',DRAFT='veranstaltungskasse.v02.draft',PIN='veranstaltungskasse.release.selection',BACKUP='veranstaltungskasse.release.backup',LATEST='1.2.3',CURRENT='latest';
+var KEY='veranstaltungskasse.v0.data',DRAFT='veranstaltungskasse.v02.draft',PIN='veranstaltungskasse.release.selection',BACKUP='veranstaltungskasse.release.backup',LATEST='1.2.4',CURRENT='latest';
 var variants={'pc':'index.html','mobile':'mobile.html','legacy':'legacy.html','legacy-safari':'legacy-safari.html'};
-var releases=[{id:'latest',label:'V1.2.3 – aktuell'},{id:'1.2.2',label:'V1.2.2 – vorheriger Stand'},{id:'1.1.1',label:'V1.1.1 – bewährter Rückfallstand'},{id:'1.1',label:'V1.1 – älterer Stand (Schnellabschluss nicht korrigiert)'}];
+var releases=[{id:'latest',label:'V1.2.4 – aktuell'},{id:'1.2.3',label:'V1.2.3 – vorheriger Stand'},{id:'1.2.2',label:'V1.2.2 – vorheriger Stand'},{id:'1.1.1',label:'V1.1.1 – bewährter Rückfallstand'},{id:'1.1',label:'V1.1 – älterer Stand (Schnellabschluss nicht korrigiert)'}];
 function own(o,k){return Object.prototype.hasOwnProperty.call(o,k);}
 function variant(v){return own(variants,v)?v:'pc';}
 function valid(v){return releases.some(function(r){return r.id===v;});}
 function version(v){return v===CURRENT?LATEST:v;}
 function file(v,k){if(!valid(v))throw Error('Unbekannte Version');var p=variants[variant(k)];return v===CURRENT?p:'release-'+v.replace(/\./g,'-')+'-'+p;}
-function core(v,k){var n=v===CURRENT?'123':v==='1.2.2'?'122':v==='1.1.1'?'111':'110';return 'core-v'+n+(v===CURRENT||v==='1.2.2'?'':'-archive')+(k==='legacy-safari'?'-safari':'')+'.js';}
+function core(v,k){var n=v===CURRENT?'124':v==='1.2.3'?'123':v==='1.2.2'?'122':v==='1.1.1'?'111':'110';return 'core-v'+n+(v===CURRENT||v==='1.2.3'||v==='1.2.2'?'':'-archive')+(k==='legacy-safari'?'-safari':'')+'.js';}
 function isInt(n){return typeof n==='number'&&isFinite(n)&&Math.floor(n)===n&&n>=0;}
 function draftOpen(x){if(x===undefined||x===null)return false;if(typeof x!=='object'||Array.isArray(x)||!x.q||typeof x.q!=='object'||Array.isArray(x.q)||!x.aq||typeof x.aq!=='object'||Array.isArray(x.aq)||!isInt(x.out)||!isInt(x.back)||!isInt(x.tip)||typeof x.cash!=='string')throw Error('Offene Bestellung nicht eindeutig prüfbar');var open=!!(x.out||x.back||x.tip||x.cash.trim());[x.q,x.aq].forEach(function(m){Object.keys(m).forEach(function(k){if(!isInt(m[k]))throw Error('Ungültige Bestellmenge');if(m[k]>0)open=true;});});return open;}
 function readState(){var raw=w.localStorage.getItem(KEY),journal=w.localStorage.getItem(DRAFT);if(raw===null){if(journal!==null)throw Error('Bestelljournal ohne Hauptdaten');return {raw:raw,journal:journal,count:0,open:false,empty:true};}var x=JSON.parse(raw);if(!x||x.version!==4||!Array.isArray(x.products)||!Array.isArray(x.history)||typeof x.deposit!=='number'||!isInt(x.deposit)||x.audit!==undefined&&!Array.isArray(x.audit)||x.parked!==undefined&&!Array.isArray(x.parked)||x.businessStart!==undefined&&(!isInt(x.businessStart)||x.businessStart>1439))throw Error('Datenformat nicht für diesen Versionswechsel freigegeben');var open=!!x.reopened||!!(x.parked&&x.parked.length)||draftOpen(x.draft);if(journal!==null){var j=JSON.parse(journal);if(!j||typeof j.revision!=='string'||j.revision!==x.draftRevision)throw Error('Bestelljournal nicht eindeutig zuordenbar');open=open||draftOpen(j.draft);}return {raw:raw,journal:journal,count:x.history.length,audit:(x.audit||[]).length,open:open,empty:false};}
@@ -25,7 +25,7 @@ function assets(v,k){return [file(v,k),core(v,k),'versions-v120.js','tiles-v032.
 function check(v,k,done){
 if(!valid(v)){done('Unbekannte Version');return;}
 var files=assets(v,k),sw=w.navigator.serviceWorker;
-if(sw&&sw.controller&&w.MessageChannel){var ch=new MessageChannel(),finished=false,timer=w.setTimeout(function(){if(!finished){finished=true;done('Offline-Sicherung konnte nicht bestätigt werden. Erst V1.2.3 vollständig installieren.');}},5000);ch.port1.onmessage=function(e){if(finished)return;finished=true;w.clearTimeout(timer);ch.port1.close();var r=e.data;done(r&&r.ok?null:'Diese Version ist noch nicht vollständig offline gespeichert. Erst V1.2.3 vollständig installieren.');};try{sw.controller.postMessage({type:'VERIFY_RELEASE_120',files:files},[ch.port2]);}catch(e){w.clearTimeout(timer);finished=true;done('Offline-Prüfung fehlgeschlagen');}return;}
+if(sw&&sw.controller&&w.MessageChannel){var ch=new MessageChannel(),finished=false,timer=w.setTimeout(function(){if(!finished){finished=true;done('Offline-Sicherung konnte nicht bestätigt werden. Erst V1.2.4 vollständig installieren.');}},5000);ch.port1.onmessage=function(e){if(finished)return;finished=true;w.clearTimeout(timer);ch.port1.close();var r=e.data;done(r&&r.ok?null:'Diese Version ist noch nicht vollständig offline gespeichert. Erst V1.2.4 vollständig installieren.');};try{sw.controller.postMessage({type:'VERIFY_RELEASE_120',files:files},[ch.port2]);}catch(e){w.clearTimeout(timer);finished=true;done('Offline-Prüfung fehlgeschlagen');}return;}
 var ac=w.applicationCache;if((k==='legacy'||k==='legacy-safari')&&ac&&(ac.status===1||ac.status===4)){done(null,'legacy');return;}
 if(w.navigator.onLine===false){done('Keine bestätigte Offline-Sicherung vorhanden');return;}
 if(k==='legacy'||k==='legacy-safari'){done('AppCache noch nicht bereit. Kasse und Notfallseite zuerst online öffnen.');return;}
