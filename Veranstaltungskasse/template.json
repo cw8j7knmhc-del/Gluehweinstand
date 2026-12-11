@@ -244,6 +244,15 @@
       "hasDeposit": false,
       "color": "#784b3e",
       "actions": []
+    },
+    {
+      "id": "g-1797015292794-21ajuiy3xjy-gyzkkkyd2tc",
+      "name": "Apfel Amaretto Punsch",
+      "category": "Getränke",
+      "price": 450,
+      "hasDeposit": true,
+      "color": "#852f3b",
+      "actions": []
     }
   ],
   "deposit": 500,
