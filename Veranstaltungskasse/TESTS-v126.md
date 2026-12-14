@@ -1,0 +1,59 @@
+# V1.2.6 – direktes Aufrunden
+
+Rechnung und Zahlbetrag separat; Schnellwahl der nächsten vier vollen Euro plus nächster sinnvoller Fünferschritt, freie Eingabe per bestehendem Ziffernblock. Bargeld bleibt unverändert. Trinkgeld wird wie bisher gespeichert; Abschluss weiterhin ausdrücklich bzw. per bestehendem Schnellabschluss. Letztes Retourgeld bis zur nächsten Bestellung in der laufenden Ansicht sichtbar (kein dauerhafter Popup). V1.2.5 als Rückfallversion; verkleinerte Legacy-Caches und gestaffelte SW-Downloads beibehalten. Keine Änderung der globalen Vorlage. Isolierte Logiktests und statische Prüfungen, kein echter iPad-Browsertest.
+
+- No duplicate cache paths – OK
+- legacy.appcache all rollback pages and cores – OK
+- legacy.appcache excludes desktop/mobile archives – OK
+- legacy-safari.appcache all rollback pages and cores – OK
+- legacy-safari.appcache excludes desktop/mobile archives – OK
+- rollback-v120.appcache all rollback pages and cores – OK
+- rollback-v120.appcache excludes desktop/mobile archives – OK
+- core-v126.js targets 23€ – OK
+- core-v126.js targets 23.50€ – OK
+- core-v126.js targets distinct – OK
+- core-v126.js no negative or zero – OK
+- core-v126.js no overflow – OK
+- core-v126.js round before cash – OK
+- core-v126.js round and change – OK
+- core-v126.js exact rounded payment – OK
+- core-v126.js insufficient payment – OK
+- core-v126.js no discount via rounding – OK
+- core-v126.js reset to base – OK
+- core-v126.js arbitrary cents – OK
+- core-v126.js independent cash – OK
+- core-v126.js invalid amount leaves state – OK
+- core-v126.js exact key uses rounded due – OK
+- core-v126.js sales finalization unchanged – OK
+- core-v126.js cash amount guard remains – OK
+- core-v126.js reset tip – OK
+- core-v126.js recent change cleared on new order – OK
+- core-v126.js no old tip controls – OK
+- core-v126-safari.js targets 23€ – OK
+- core-v126-safari.js targets 23.50€ – OK
+- core-v126-safari.js targets distinct – OK
+- core-v126-safari.js no negative or zero – OK
+- core-v126-safari.js no overflow – OK
+- core-v126-safari.js round before cash – OK
+- core-v126-safari.js round and change – OK
+- core-v126-safari.js exact rounded payment – OK
+- core-v126-safari.js insufficient payment – OK
+- core-v126-safari.js no discount via rounding – OK
+- core-v126-safari.js reset to base – OK
+- core-v126-safari.js arbitrary cents – OK
+- core-v126-safari.js independent cash – OK
+- core-v126-safari.js invalid amount leaves state – OK
+- core-v126-safari.js exact key uses rounded due – OK
+- core-v126-safari.js sales finalization unchanged – OK
+- core-v126-safari.js cash amount guard remains – OK
+- core-v126-safari.js reset tip – OK
+- core-v126-safari.js recent change cleared on new order – OK
+- core-v126-safari.js no old tip controls – OK
+- index.html unique new controls – OK
+- index.html old tip UI removed – OK
+- mobile.html unique new controls – OK
+- mobile.html old tip UI removed – OK
+- legacy.html unique new controls – OK
+- legacy.html old tip UI removed – OK
+- legacy-safari.html unique new controls – OK
+- legacy-safari.html old tip UI removed – OK

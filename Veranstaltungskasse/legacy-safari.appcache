@@ -1,6 +1,8 @@
 CACHE MANIFEST
-# veranstaltungskasse 1.2.5-r2 - iPad Offline-Cache je Variante
+# veranstaltungskasse 1.2.6 - iPad Offline-Cache je Variante
 CACHE:
+core-v126-safari.js
+release-1-2-5-legacy-safari.html
 legacy-safari.html
 release-1-2-4-legacy-safari.html
 release-1-2-3-legacy-safari.html
