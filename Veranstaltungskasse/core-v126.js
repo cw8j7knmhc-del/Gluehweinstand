@@ -403,7 +403,47 @@ $('deleteDay').onclick=function(){if(!daySales().length)return;if(hasOrder()||pa
 $('deleteNo').onclick=cancelDelete;
 $('deleteYes').onclick=function(){var day=pending;if(!day||day!==$('date').value||hasOrder()||parked().length)return cancelDelete();if(!persist(copy(data,{history:data.history.filter(function(t){return t.date!==day;}),delivery:deliveryRemove(data.delivery,daySales().map(function(t){return t.id;})),audit:auditList().concat(daySales().map(function(t){return auditEvent('day-delete',t,null,'Tagesstatistik gelöscht');}))}))){$('deleteDayStatus').textContent='Löschen fehlgeschlagen. Daten bleiben erhalten.';return;}stat();$('deleteDayStatus').textContent='Tagesstatistik gelöscht.';};
 function cell(v){var s=String(v==null?'':v);if(/^[=+@\-]/.test(s)&&!/^[-+]?\d+(,\d+)?$/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';}
-function download(rows,name){var csv='\ufeff'+rows.map(function(r){return r.map(cell).join(';');}).join('\r\n'),a=el('a'),U=window.URL||window.webkitURL;try{if(/OS 10_/.test(navigator.userAgent)||!U||!('download' in a))throw new Error('fallback');var url=U.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.href=url;a.download=name;append(document.body,a);a.click();a.parentNode.removeChild(a);setTimeout(function(){U.revokeObjectURL(url);},30000);}catch(e){$('csvFallback').value=csv;toggle($('csvFallbackBox'),'hidden',false);$('csvFallback').focus();$('csvFallback').select();}}
+var csvExportText='',csvExportName='',csvExportRows=0;
+function csvStatus(s){$('csvCopyStatus').textContent=s;}
+function csvExpectedText(){return csvExportText.replace(/\r\n?/g,'\n');}
+function csvSelectAll(){
+ if(!csvExportText)return false;
+ var a=$('csvFallback'),sel=window.getSelection?window.getSelection():null;
+ try{if(sel&&sel.removeAllRanges)sel.removeAllRanges();}catch(ignore){}
+ a.readOnly=false;a.contentEditable='true';a.value=csvExportText;a.focus();
+ try{a.select();}catch(ignore){}
+ try{a.setSelectionRange(0,a.value.length);}catch(ignore){}
+ return document.activeElement===a&&a.value===csvExpectedText()&&a.selectionStart===0&&a.selectionEnd===a.value.length;
+}
+function csvCopyLegacy(){
+ try{if(!csvSelectAll()){csvStatus('Automatische Auswahl nicht bestätigt. Bitte nur im CSV-Feld markieren.');return false;}
+ if(document.execCommand&&document.execCommand('copy')){csvStatus('CSV kopiert: '+csvExportRows+' Datenzeilen. Jetzt in Mail, Notizen oder Excel einsetzen.');return true;}
+ csvStatus('CSV vollständig markiert. Im iPad-Menü „Kopieren“ wählen.');return false;
+ }catch(e){csvStatus('Kopieren nicht möglich. „CSV vollständig markieren“ verwenden.');return false;}
+}
+function csvCopyAll(){
+ if(!csvExportText)return;
+ if(navigator.clipboard&&typeof navigator.clipboard.writeText==='function'){
+  try{navigator.clipboard.writeText(csvExportText).then(function(){csvStatus('CSV kopiert: '+csvExportRows+' Datenzeilen. Jetzt in Mail, Notizen oder Excel einsetzen.');},function(){csvStatus('Zwischenablage nicht freigegeben. „Kopieren (älteres iPad)“ verwenden.');});return;}catch(ignore){}
+ }
+ csvCopyLegacy();
+}
+function showCsvFallback(csv,name,rows){
+ csvExportText=csv;csvExportName=name;csvExportRows=Math.max(0,rows-1);
+ var a=$('csvFallback');a.readOnly=false;a.contentEditable='true';a.value=csv;
+ $('csvExportInfo').textContent=name+' · '+csvExportRows+' Datenzeilen + Kopfzeile';
+ toggle($('csvFallbackBox'),'hidden',false);
+ csvStatus('„CSV komplett kopieren“ drücken. Manuelles Markieren ist nicht nötig.');
+}
+function initCsvExport(){
+ var a=$('csvFallback');
+ $('csvCopyAll').onclick=csvCopyAll;
+ $('csvCopyLegacy').onclick=csvCopyLegacy;
+ $('csvSelectAll').onclick=function(){csvStatus(csvSelectAll()?'Nur CSV vollständig markiert. Im iPad-Menü „Kopieren“ wählen.':'Auswahl nicht bestätigt. Bitte erneut „CSV komplett kopieren“ versuchen.');};
+ $('csvClose').onclick=function(){a.blur();toggle($('csvFallbackBox'),'hidden',true);csvExportText='';csvExportName='';csvExportRows=0;a.value='';csvStatus('');};
+ a.oninput=function(){if(a.value!==csvExpectedText())a.value=csvExportText;};
+}
+function download(rows,name){var csv='\ufeff'+rows.map(function(r){return r.map(cell).join(';');}).join('\r\n'),a=el('a'),U=window.URL||window.webkitURL;try{if(/OS 10_/.test(navigator.userAgent)||!U||!('download' in a))throw new Error('fallback');var url=U.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.href=url;a.download=name;append(document.body,a);a.click();a.parentNode.removeChild(a);setTimeout(function(){U.revokeObjectURL(url);},30000);}catch(e){showCsvFallback(csv,name,rows.length);}}
 function filename(prefix){var s=$('statsProfile');return prefix+(s&&s.value?'_'+s.options[s.selectedIndex].text.replace(/[^\w-]/g,'_'):'')+'_'+$('date').value+'_'+(data.device||'Kasse 1').replace(/[^\w-]/g,'_')+'.csv';}
 $('exportSummary').onclick=function(){var rows=[['Datum','Benutzer','Benutzer-ID','Kategorie','Produkt','Anzahl','Produktumsatz EUR','Pfand netto EUR','Trinkgeld EUR','Bargeld netto EUR']];profileGroups(selected()).forEach(function(g){aggregate(g.txs).filter(function(p){return p.qty>0;}).forEach(function(p){rows.push([$('date').value,g.name,g.key,p.category,p.name,p.qty,dec(p.revenue),'','','']);});rows.push([$('date').value,g.name,g.key,'','Gesamt','',dec(g.sales),dec(g.deposit),dec(g.tip),dec(g.total)]);});download(rows,filename('Produkte'));};
 $('exportAll').onclick=function(){var rows=[['Datum','Gerät','Benutzer','Benutzer-ID','Uhrzeit','Vorgang-ID','Produkte','Produktumsatz EUR','Becher ausgegeben','Becher retour','Pfand je Becher EUR','Bargeld netto EUR','Erhalten EUR','Retourgeld/Auszahlung EUR','Trinkgeld EUR','Kalenderdatum']];selected().forEach(function(t){rows.push([t.date,t.device||data.device||'Kasse 1',t.profileName||profileLabel(t),t.profileId||'',t.localTime,t.id,t.items.map(function(p){return lineDescription(p);}).join(' / '),dec(t.drinkSum),t.out,t.back,dec(t.deposit),dec(t.total),dec(t.cash),dec(t.change),dec(t.tip||0),t.calendarDate||t.date]);});download(rows,filename('Vorgaenge'));};
@@ -505,6 +545,6 @@ connection();
 if(legacyMode){var ac=window.applicationCache;if(ac){cached=ac.status===1||ac.status===4;updateAvailable=ac.status===4;['cached','noupdate'].forEach(function(e){ac.addEventListener(e,function(){cached=true;cacheError=false;updateChecking=false;updateNote='';connection();});});ac.addEventListener('updateready',function(){cached=true;updateAvailable=true;updateChecking=false;updateNote='';connection();});ac.addEventListener('error',function(){if(!cached)cacheError=true;updateChecking=false;updateNote='Offline-Update nicht erreichbar. Vorhandener Cache bleibt erhalten, sofern verfügbar.';connection();});}else cacheError=true;}
 else if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){navigator.serviceWorker.addEventListener('controllerchange',function(){cached=true;cacheError=false;if(updateRequested){location.reload();return;}updateNote='Offline-Version wurde aktiviert. Bei Bedarf nach Abschluss aller Bestellungen neu laden.';connection();});navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'}).then(function(reg){swRegistration=reg;cached=!!navigator.serviceWorker.controller;function watch(worker){if(!worker)return;function state(){if(worker.state==='installed'){updateAvailable=!!reg.waiting||!!navigator.serviceWorker.controller;updateChecking=false;updateNote='';connection();}else if(worker.state==='activated'){cached=true;cacheError=false;updateAvailable=!!reg.waiting;connection();}else if(worker.state==='redundant'){if(!cached)cacheError=true;updateNote='Update konnte nicht vollständig geladen werden.';connection();}}worker.addEventListener('statechange',state);state();}updateAvailable=!!reg.waiting;watch(reg.installing);reg.addEventListener('updatefound',function(){watch(reg.installing);});navigator.serviceWorker.ready.then(function(){cached=!!navigator.serviceWorker.controller;connection();});connection();},function(){cacheError=!cached;connection();});}else cacheError=true;
 if($('toPayment'))$('toPayment').onclick=function(){var p=$('paymentPane');if(p.scrollIntoView)p.scrollIntoView({block:'start',behavior:'auto'});else window.scrollTo(0,p.offsetTop);};
-initProfiles();initSalesTools();initDelivery();initStatsProfiles();initProductCategories();init110();initDiagnosis();initStability();initRelease120();initNumberPad();initCategories();applyTheme();render();fitIpadRegister();connection();installActionTouch();refreshWake();if(window.VKVersions){window.VKVersions.ready();fitIpadRegister();}
+initCsvExport();initProfiles();initSalesTools();initDelivery();initStatsProfiles();initProductCategories();init110();initDiagnosis();initStability();initRelease120();initNumberPad();initCategories();applyTheme();render();fitIpadRegister();connection();installActionTouch();refreshWake();if(window.VKVersions){window.VKVersions.ready();fitIpadRegister();}
 }());
 
