@@ -1,0 +1,9 @@
+CREATE TABLE IF NOT EXISTS cloud_records (id TEXT PRIMARY KEY, device TEXT NOT NULL, day TEXT NOT NULL, revision INTEGER NOT NULL CHECK(revision>=1), legacy_revision INTEGER NOT NULL CHECK(legacy_revision>=0), payload TEXT NOT NULL, updated_at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS cloud_records_device_day ON cloud_records(device,day);
+CREATE INDEX IF NOT EXISTS cloud_records_day ON cloud_records(day);
+CREATE TRIGGER IF NOT EXISTS cloud_records_guard BEFORE INSERT ON cloud_records BEGIN SELECT CASE WHEN EXISTS (SELECT 1 FROM cloud_tx_owners WHERE id=NEW.id AND (device<>NEW.device OR day<>NEW.day)) THEN RAISE(ABORT,'CLOUD_DUPLICATE_OWNER') END; SELECT CASE WHEN COALESCE((SELECT revision FROM snapshots WHERE device=NEW.device AND day=NEW.day),0)<>NEW.legacy_revision THEN RAISE(ABORT,'CLOUD_LEGACY_CHANGED') END; END;
+CREATE TRIGGER IF NOT EXISTS cloud_records_owner AFTER INSERT ON cloud_records BEGIN INSERT OR IGNORE INTO cloud_tx_owners(id,device,day) VALUES(NEW.id,NEW.device,NEW.day); END;
+CREATE TRIGGER IF NOT EXISTS cloud_records_immutable BEFORE UPDATE ON cloud_records WHEN OLD.id<>NEW.id OR OLD.device<>NEW.device OR OLD.day<>NEW.day OR NEW.revision<>OLD.revision+1 OR OLD.legacy_revision<>NEW.legacy_revision BEGIN SELECT RAISE(ABORT,'CLOUD_RECORD_IMMUTABLE'); END;
+CREATE TRIGGER IF NOT EXISTS cloud_records_no_delete BEFORE DELETE ON cloud_records BEGIN SELECT RAISE(ABORT,'CLOUD_RECORD_IMMUTABLE'); END;
+CREATE TRIGGER IF NOT EXISTS cloud_snapshot_delta_guard_update BEFORE UPDATE ON snapshots WHEN EXISTS (SELECT 1 FROM cloud_records WHERE device=OLD.device AND day=OLD.day) BEGIN SELECT RAISE(ABORT,'CLOUD_DELTA_ACTIVE'); END;
+CREATE TRIGGER IF NOT EXISTS cloud_snapshot_delta_guard_insert BEFORE INSERT ON snapshots WHEN EXISTS (SELECT 1 FROM cloud_records WHERE device=NEW.device AND day=NEW.day) BEGIN SELECT RAISE(ABORT,'CLOUD_DELTA_ACTIVE'); END;
