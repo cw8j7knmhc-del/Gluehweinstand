@@ -140,7 +140,14 @@ async function route(req,env){
   }
   if(path==="/v2/setup" && req.method==="POST"){
     credentials(req,env,true);
-    await env.DB.prepare("CREATE TABLE IF NOT EXISTS cloud_devices (slot TEXT PRIMARY KEY, installation TEXT UNIQUE NOT NULL, label TEXT NOT NULL, last_seen TEXT NOT NULL, state TEXT NOT NULL, pending INTEGER NOT NULL CHECK(pending>=0))").run();
+    await env.DB.batch([
+      env.DB.prepare("CREATE TABLE IF NOT EXISTS cloud_devices (slot TEXT PRIMARY KEY, installation TEXT UNIQUE NOT NULL, label TEXT NOT NULL, last_seen TEXT NOT NULL, state TEXT NOT NULL, pending INTEGER NOT NULL CHECK(pending>=0))"),
+      env.DB.prepare("CREATE TABLE IF NOT EXISTS cloud_tx_owners (id TEXT PRIMARY KEY, device TEXT NOT NULL, day TEXT NOT NULL)"),
+      env.DB.prepare("CREATE TRIGGER IF NOT EXISTS cloud_owner_insert AFTER INSERT ON snapshots WHEN NEW.day <> '2000-01-01' BEGIN SELECT CASE WHEN EXISTS (SELECT 1 FROM (SELECT json_extract(value,'$.id') AS id FROM json_each(NEW.payload,'$.history') UNION SELECT json_extract(value,'$.before.id') AS id FROM json_each(NEW.payload,'$.audit')) AS ids JOIN cloud_tx_owners o ON o.id=ids.id WHERE o.device<>NEW.device OR o.day<>NEW.day) THEN RAISE(ABORT,'CLOUD_DUPLICATE_OWNER') END; INSERT OR IGNORE INTO cloud_tx_owners(id,device,day) SELECT ids.id,NEW.device,NEW.day FROM (SELECT json_extract(value,'$.id') AS id FROM json_each(NEW.payload,'$.history') UNION SELECT json_extract(value,'$.before.id') AS id FROM json_each(NEW.payload,'$.audit')) AS ids; END"),
+      env.DB.prepare("CREATE TRIGGER IF NOT EXISTS cloud_owner_update AFTER UPDATE ON snapshots WHEN NEW.day <> '2000-01-01' BEGIN SELECT CASE WHEN EXISTS (SELECT 1 FROM (SELECT json_extract(value,'$.id') AS id FROM json_each(NEW.payload,'$.history') UNION SELECT json_extract(value,'$.before.id') AS id FROM json_each(NEW.payload,'$.audit')) AS ids JOIN cloud_tx_owners o ON o.id=ids.id WHERE o.device<>NEW.device OR o.day<>NEW.day) THEN RAISE(ABORT,'CLOUD_DUPLICATE_OWNER') END; INSERT OR IGNORE INTO cloud_tx_owners(id,device,day) SELECT ids.id,NEW.device,NEW.day FROM (SELECT json_extract(value,'$.id') AS id FROM json_each(NEW.payload,'$.history') UNION SELECT json_extract(value,'$.before.id') AS id FROM json_each(NEW.payload,'$.audit')) AS ids; END"),
+      env.DB.prepare("INSERT OR IGNORE INTO cloud_tx_owners(id,device,day) SELECT json_extract(h.value,'$.id') AS id,s.device,s.day FROM snapshots s,json_each(s.payload,'$.history') h WHERE s.day<>'2000-01-01' UNION SELECT json_extract(a.value,'$.before.id') AS id,s.device,s.day FROM snapshots s,json_each(s.payload,'$.audit') a WHERE s.day<>'2000-01-01'")
+    ]);
+    if(await env.DB.prepare("SELECT 1 AS conflict FROM (SELECT json_extract(h.value,'$.id') AS id,s.device,s.day FROM snapshots s,json_each(s.payload,'$.history') h WHERE s.day<>'2000-01-01' UNION SELECT json_extract(a.value,'$.before.id') AS id,s.device,s.day FROM snapshots s,json_each(s.payload,'$.audit') a WHERE s.day<>'2000-01-01') h JOIN cloud_tx_owners o ON o.id=h.id WHERE o.device<>h.device OR o.day<>h.day LIMIT 1").first())fail(409,"Historischer Geräte-/Vorgangskonflikt; keine automatische Übernahme");
     return {ok:true,api:2};
   }
   if(path==="/v2/register" && req.method==="POST"){
@@ -182,8 +189,10 @@ async function route(req,env){
     if(p.baseRevision!==rev)fail(409,"Cloud-Stand geändert; kein automatisches Überschreiben");
     if(old)protect(JSON.parse(old.payload),next);
     let result;
+    try{
     if(old)result=await env.DB.prepare("UPDATE snapshots SET revision=revision+1,payload=?,count=?,updated_at=? WHERE device=? AND day=? AND revision=?").bind(body,next.history.length,new Date().toISOString(),slot,day,rev).run();
     else result=await env.DB.prepare("INSERT OR IGNORE INTO snapshots(device,day,revision,payload,count,updated_at) VALUES(?,?,1,?,?,?)").bind(slot,day,body,next.history.length,new Date().toISOString()).run();
+    }catch(e){if(String(e&&e.message||e).includes("CLOUD_DUPLICATE_OWNER"))fail(409,"Vorgang gehört bereits zu einem anderen Gerät oder Buchungstag");throw e;}
     if(result.meta.changes!==1)fail(409,"Gleichzeitige Änderung; Upload nicht übernommen");
     return {ok:true,revision:rev+1,count:next.history.length,unchanged:false};
   }
