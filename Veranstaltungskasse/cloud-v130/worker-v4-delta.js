@@ -20,7 +20,7 @@ async function credentials(req,env,admin) {
   const token = value.startsWith("Bearer ") ? value.slice(7) : "";
   if(admin) { if(!equalSecret(token,env.ADMIN_KEY)) fail(401,"Nicht autorisiert"); return; }
   const slot = req.headers.get("X-Device") || "";
-  if(/^(dev|test)-[a-f0-9]{32}$/.test(slot)){
+  if(/^(dev|test|beta)-[a-f0-9]{32}$/.test(slot)){
     if(!/^[a-f0-9]{64}$/.test(token)||req.headers.get("X-Installation")!==slot.slice(slot.indexOf("-")+1))fail(401,"Nicht autorisiert");
     const row=await env.DB.prepare("SELECT token_hash,revoked FROM cloud_credentials WHERE slot=?").bind(slot).first();
     if(!row||row.revoked||!equalSecret(await digest(token),row.token_hash))fail(401,"Nicht autorisiert");
@@ -42,7 +42,7 @@ async function codeHash(code,env){
   return Array.from(new Uint8Array(b),v=>v.toString(16).padStart(2,"0")).join("");
 }
 function newCode(){const a=new Uint32Array(1);do{crypto.getRandomValues(a);}while(a[0]>=4294000000);return String(a[0]%1000000).padStart(6,"0");}
-function modeOf(u){const m=u.searchParams.get("mode")||"production";requireThat(m==="production"||m==="test","Unbekannter Modus");return m;}
+function modeOf(u){const m=u.searchParams.get("mode")||"production";requireThat(m==="production"||m==="test"||m==="beta","Unbekannter Modus");return m;}
 async function readJson(req) {
   if(!(req.headers.get("Content-Type")||"").toLowerCase().startsWith("application/json")) fail(415,"JSON erforderlich");
   if(Number(req.headers.get("Content-Length"))>MAX) fail(413,"Tagesexport zu groß");
@@ -193,19 +193,19 @@ const DELTA_DDL=[
   "CREATE TRIGGER IF NOT EXISTS cloud_records_no_delete BEFORE DELETE ON cloud_records BEGIN SELECT RAISE(ABORT,'CLOUD_RECORD_IMMUTABLE'); END",
   "CREATE TRIGGER IF NOT EXISTS cloud_snapshot_delta_guard_update BEFORE UPDATE ON snapshots WHEN EXISTS (SELECT 1 FROM cloud_records WHERE device=OLD.device AND day=OLD.day) BEGIN SELECT RAISE(ABORT,'CLOUD_DELTA_ACTIVE'); END",
   "CREATE TRIGGER IF NOT EXISTS cloud_snapshot_delta_guard_insert BEFORE INSERT ON snapshots WHEN EXISTS (SELECT 1 FROM cloud_records WHERE device=NEW.device AND day=NEW.day) BEGIN SELECT RAISE(ABORT,'CLOUD_DELTA_ACTIVE'); END",
-  "CREATE TABLE IF NOT EXISTS cloud_day_state (day TEXT NOT NULL, mode TEXT NOT NULL CHECK(mode IN ('test','production')), version INTEGER NOT NULL CHECK(version>=0), PRIMARY KEY(day,mode))",
-  "CREATE TRIGGER IF NOT EXISTS cloud_day_record_insert AFTER INSERT ON cloud_records BEGIN INSERT INTO cloud_day_state(day,mode,version) VALUES(NEW.day,CASE WHEN NEW.device LIKE 'test-%' THEN 'test' ELSE 'production' END,1) ON CONFLICT(day,mode) DO UPDATE SET version=version+1; END",
-  "CREATE TRIGGER IF NOT EXISTS cloud_day_record_update AFTER UPDATE ON cloud_records BEGIN INSERT INTO cloud_day_state(day,mode,version) VALUES(NEW.day,CASE WHEN NEW.device LIKE 'test-%' THEN 'test' ELSE 'production' END,1) ON CONFLICT(day,mode) DO UPDATE SET version=version+1; END",
-  "CREATE TRIGGER IF NOT EXISTS cloud_day_snapshot_insert AFTER INSERT ON snapshots WHEN NEW.day<>'2000-01-01' BEGIN INSERT INTO cloud_day_state(day,mode,version) VALUES(NEW.day,CASE WHEN NEW.device LIKE 'test-%' THEN 'test' ELSE 'production' END,1) ON CONFLICT(day,mode) DO UPDATE SET version=version+1; END",
-  "CREATE TRIGGER IF NOT EXISTS cloud_day_snapshot_update AFTER UPDATE ON snapshots WHEN NEW.day<>'2000-01-01' BEGIN INSERT INTO cloud_day_state(day,mode,version) VALUES(NEW.day,CASE WHEN NEW.device LIKE 'test-%' THEN 'test' ELSE 'production' END,1) ON CONFLICT(day,mode) DO UPDATE SET version=version+1; END",
+  "CREATE TABLE IF NOT EXISTS cloud_day_state (day TEXT NOT NULL, mode TEXT NOT NULL CHECK(mode IN ('test','production','beta')), version INTEGER NOT NULL CHECK(version>=0), PRIMARY KEY(day,mode))",
+  "CREATE TRIGGER IF NOT EXISTS cloud_day_record_insert AFTER INSERT ON cloud_records BEGIN INSERT INTO cloud_day_state(day,mode,version) VALUES(NEW.day,CASE WHEN NEW.device LIKE 'beta-%' THEN 'beta' WHEN NEW.device LIKE 'test-%' THEN 'test' ELSE 'production' END,1) ON CONFLICT(day,mode) DO UPDATE SET version=version+1; END",
+  "CREATE TRIGGER IF NOT EXISTS cloud_day_record_update AFTER UPDATE ON cloud_records BEGIN INSERT INTO cloud_day_state(day,mode,version) VALUES(NEW.day,CASE WHEN NEW.device LIKE 'beta-%' THEN 'beta' WHEN NEW.device LIKE 'test-%' THEN 'test' ELSE 'production' END,1) ON CONFLICT(day,mode) DO UPDATE SET version=version+1; END",
+  "CREATE TRIGGER IF NOT EXISTS cloud_day_snapshot_insert AFTER INSERT ON snapshots WHEN NEW.day<>'2000-01-01' BEGIN INSERT INTO cloud_day_state(day,mode,version) VALUES(NEW.day,CASE WHEN NEW.device LIKE 'beta-%' THEN 'beta' WHEN NEW.device LIKE 'test-%' THEN 'test' ELSE 'production' END,1) ON CONFLICT(day,mode) DO UPDATE SET version=version+1; END",
+  "CREATE TRIGGER IF NOT EXISTS cloud_day_snapshot_update AFTER UPDATE ON snapshots WHEN NEW.day<>'2000-01-01' BEGIN INSERT INTO cloud_day_state(day,mode,version) VALUES(NEW.day,CASE WHEN NEW.device LIKE 'beta-%' THEN 'beta' WHEN NEW.device LIKE 'test-%' THEN 'test' ELSE 'production' END,1) ON CONFLICT(day,mode) DO UPDATE SET version=version+1; END",
   "CREATE TRIGGER IF NOT EXISTS cloud_snapshot_no_delete BEFORE DELETE ON snapshots WHEN OLD.day<>'2000-01-01' BEGIN SELECT RAISE(ABORT,'CLOUD_ARCHIVE_IMMUTABLE'); END",
-  "INSERT OR IGNORE INTO cloud_day_state(day,mode,version) SELECT day,CASE WHEN device LIKE 'test-%' THEN 'test' ELSE 'production' END,1 FROM snapshots WHERE day<>'2000-01-01' UNION SELECT day,CASE WHEN device LIKE 'test-%' THEN 'test' ELSE 'production' END,1 FROM cloud_records"
+  "INSERT OR IGNORE INTO cloud_day_state(day,mode,version) SELECT day,CASE WHEN device LIKE 'beta-%' THEN 'beta' WHEN device LIKE 'test-%' THEN 'test' ELSE 'production' END,1 FROM snapshots WHERE day<>'2000-01-01' UNION SELECT day,CASE WHEN device LIKE 'beta-%' THEN 'beta' WHEN device LIKE 'test-%' THEN 'test' ELSE 'production' END,1 FROM cloud_records"
 ];
 async function route(req,env){
   const u=new URL(req.url),path=u.pathname;
   if(req.method==="GET" && path==="/health") {
     await env.DB.prepare("SELECT 1 AS ok").first();
-    return {ok:true,api:2,pairing:1,delta:1};
+    return {ok:true,api:2,pairing:1,delta:1,beta:1};
   }
 
   // v4 is staged only: dashboards must use the delta read API before deployment.
@@ -215,7 +215,7 @@ async function route(req,env){
     return {ok:true,delta:1};
   }
   if(path==="/v4/record" && req.method==="POST"){
-    const slot=await credentials(req,env,false);await installation(req,env,slot);
+    const slot=await credentials(req,env,false);if(!slot.startsWith("beta-"))fail(403,"Einzelvorgänge nur in der Beta freigegeben");await installation(req,env,slot);
     const p=await readJson(req);
     requireThat(p&&p.schema===1&&int(p.baseRevision)&&int(p.legacyRevision),"Revision ungültig");
     const next=recordOf(p.day,p.id,p.active,p.audit),body=JSON.stringify(next);
@@ -242,7 +242,7 @@ async function route(req,env){
     return {ok:true,id:next.id,revision:row?row.revision+1:1,unchanged:false};
   }
   if(path==="/v4/record" && req.method==="GET"){
-    const slot=await credentials(req,env,false);await installation(req,env,slot);
+    const slot=await credentials(req,env,false);if(!slot.startsWith("beta-"))fail(403,"Einzelvorgänge nur in der Beta freigegeben");await installation(req,env,slot);
     const id=u.searchParams.get("id"),day=u.searchParams.get("day");
     requireThat(str(id,200)&&validDay(day)&&day!==TEST_DAY,"Vorgang ungültig");
     const row=await env.DB.prepare("SELECT device,day,revision,legacy_revision,payload FROM cloud_records WHERE id=?").bind(id).first();
@@ -263,7 +263,7 @@ async function route(req,env){
     requireThat(validDay(day)&&day!==TEST_DAY,"Datum ungültig");
     const result=await env.DB.batch([
       env.DB.prepare("SELECT version FROM cloud_day_state WHERE day=? AND mode=?").bind(day,mode),
-      env.DB.prepare("SELECT device,revision,payload FROM snapshots WHERE day=? AND (device LIKE 'test-%')=? ORDER BY device LIMIT 101").bind(day,mode==="test"?1:0)
+      env.DB.prepare("SELECT device,revision,payload FROM snapshots WHERE day=? AND (CASE WHEN device LIKE 'beta-%' THEN 'beta' WHEN device LIKE 'test-%' THEN 'test' ELSE 'production' END)=? ORDER BY device LIMIT 101").bind(day,mode)
     ]);
     if(result[1].results.length>100)fail(409,"Zu viele Altgeräte für sichere Auswertung");
     const records=[];
@@ -271,7 +271,7 @@ async function route(req,env){
     return {day,version:result[0].results[0]?.version||0,records};
   }
   if(path==="/v4/inventory" && req.method==="GET"){
-    const slot=await credentials(req,env,false);await installation(req,env,slot);
+    const slot=await credentials(req,env,false);if(!slot.startsWith("beta-"))fail(403,"Einzelvorgänge nur in der Beta freigegeben");await installation(req,env,slot);
     const after=u.searchParams.get("after")||"";
     requireThat(str(after,200,true),"Cursor ungültig");
     const {results}=await env.DB.prepare("SELECT id,day,revision FROM cloud_records WHERE device=? AND id>? ORDER BY id LIMIT 101").bind(slot,after).all();
@@ -285,7 +285,7 @@ async function route(req,env){
     requireThat(validDay(day)&&day!==TEST_DAY&&str(after,200,true),"Datum oder Cursor ungültig");
     const q=await env.DB.batch([
       env.DB.prepare("SELECT version FROM cloud_day_state WHERE day=? AND mode=?").bind(day,mode),
-      env.DB.prepare("SELECT id,device,revision,payload,updated_at FROM cloud_records WHERE day=? AND id>? AND (device LIKE 'test-%')=? ORDER BY id LIMIT 26").bind(day,after,mode==="test"?1:0)
+      env.DB.prepare("SELECT id,device,revision,payload,updated_at FROM cloud_records WHERE day=? AND id>? AND (CASE WHEN device LIKE 'beta-%' THEN 'beta' WHEN device LIKE 'test-%' THEN 'test' ELSE 'production' END)=? ORDER BY id LIMIT 26").bind(day,after,mode)
     ]);
     const results=q[1].results,page=results.slice(0,25);
     return {day,version:q[0].results[0]?.version||0,records:page.map(r=>({id:r.id,device:r.device,revision:r.revision,record:JSON.parse(r.payload),updated_at:r.updated_at})),next:results.length>25?page[page.length-1].id:null};
@@ -307,15 +307,15 @@ async function route(req,env){
   }
   if(path==="/v3/pair-code" && req.method==="POST"){
     await credentials(req,env,true);
-    const p=await readJson(req);requireThat(p&&(p.mode==="test"||p.mode==="production"),"Modus fehlt");
+    const p=await readJson(req);requireThat(p&&(p.mode==="test"||p.mode==="production"||p.mode==="beta"),"Modus fehlt");
     const code=newCode(),hash=await codeHash(code,env),expires=Date.now()+300000;
     await env.DB.prepare("INSERT INTO cloud_pair(id,code_hash,mode,expires,attempts) VALUES(1,?,?,?,5) ON CONFLICT(id) DO UPDATE SET code_hash=excluded.code_hash,mode=excluded.mode,expires=excluded.expires,attempts=5").bind(hash,p.mode,expires).run();
     return {ok:true,code,expires,mode:p.mode};
   }
   if(path==="/v3/pair" && req.method==="POST"){
     const p=await readJson(req);
-    requireThat(p&&/^[0-9]{6}$/.test(p.code)&&INSTALL.test(p.id)&&/^[a-f0-9]{64}$/.test(p.token)&&str(p.label,40)&&(p.mode==="test"||p.mode==="production"),"Ungültige Anmeldung");
-    const slot=(p.mode==="test"?"test-":"dev-")+p.id,hash=await digest(p.token),now=Date.now(),ch=await codeHash(p.code,env);
+    requireThat(p&&/^[0-9]{6}$/.test(p.code)&&INSTALL.test(p.id)&&/^[a-f0-9]{64}$/.test(p.token)&&str(p.label,40)&&(p.mode==="test"||p.mode==="production"||p.mode==="beta"),"Ungültige Anmeldung");
+    const slot=(p.mode==="beta"?"beta-":p.mode==="test"?"test-":"dev-")+p.id,hash=await digest(p.token),now=Date.now(),ch=await codeHash(p.code,env);
     const existing=await env.DB.prepare("SELECT token_hash,revoked FROM cloud_credentials WHERE slot=?").bind(slot).first();
     if(existing){if(!existing.revoked&&equalSecret(hash,existing.token_hash))return {ok:true,slot,installation:p.id};fail(409,"Gerätekennung bereits vergeben");}
     await env.DB.batch([
@@ -328,14 +328,14 @@ async function route(req,env){
   }
   if(path==="/v3/revoke" && req.method==="POST"){
     await credentials(req,env,true);
-    const p=await readJson(req);requireThat(p&&/^(dev|test)-[a-f0-9]{32}$/.test(p.slot),"Gerät ungültig");
+    const p=await readJson(req);requireThat(p&&/^(dev|test|beta)-[a-f0-9]{32}$/.test(p.slot),"Gerät ungültig");
     const r=await env.DB.batch([env.DB.prepare("UPDATE cloud_credentials SET revoked=1 WHERE slot=?").bind(p.slot),env.DB.prepare("UPDATE cloud_devices SET state='error' WHERE slot=?").bind(p.slot)]);
     return {ok:true,found:r[0].meta.changes===1};
   }
   if(path==="/v3/devices" && req.method==="GET"){
     await credentials(req,env,true);
     const mode=modeOf(u);
-    const {results}=await env.DB.prepare("SELECT c.slot,c.label,c.revoked,c.created_at,d.last_seen,d.state FROM cloud_credentials c LEFT JOIN cloud_devices d ON d.slot=c.slot WHERE (c.slot LIKE 'test-%')=? ORDER BY c.created_at DESC LIMIT 100").bind(mode==="test"?1:0).all();
+    const {results}=await env.DB.prepare("SELECT c.slot,c.label,c.revoked,c.created_at,d.last_seen,d.state FROM cloud_credentials c LEFT JOIN cloud_devices d ON d.slot=c.slot WHERE (CASE WHEN c.slot LIKE 'beta-%' THEN 'beta' WHEN c.slot LIKE 'test-%' THEN 'test' ELSE 'production' END)=? ORDER BY c.created_at DESC LIMIT 100").bind(mode).all();
     return {devices:results,possiblyTruncated:results.length===100};
   }
   if(path==="/v2/register" && req.method==="POST"){
@@ -356,7 +356,7 @@ async function route(req,env){
   }
   if(path==="/v2/status" && req.method==="GET"){
     await credentials(req,env,true);
-    const mode=modeOf(u);const {results}=await env.DB.prepare("SELECT slot,installation,label,last_seen,state,pending FROM cloud_devices WHERE (slot LIKE 'test-%')=? ORDER BY slot").bind(mode==="test"?1:0).all();
+    const mode=modeOf(u);const {results}=await env.DB.prepare("SELECT slot,installation,label,last_seen,state,pending FROM cloud_devices WHERE (CASE WHEN slot LIKE 'beta-%' THEN 'beta' WHEN slot LIKE 'test-%' THEN 'test' ELSE 'production' END)=? ORDER BY slot").bind(mode).all();
     return {devices:results,serverTime:new Date().toISOString()};
   }
   if(path==="/v1/device" && req.method==="GET"){
@@ -368,6 +368,7 @@ async function route(req,env){
   }
   if(path==="/v1/snapshot" && req.method==="POST"){
     const slot=await credentials(req,env,false),p=await readJson(req);
+    if(slot.startsWith("beta-"))fail(403,"Beta-Gerät verwendet Einzelvorgänge");
     await installation(req,env,slot);
     const next=payload(p,p&&p.day),body=JSON.stringify(next),day=next.day;
     requireThat(day!==TEST_DAY,"Reserviertes Testdatum");
@@ -386,13 +387,13 @@ async function route(req,env){
   }
   if(path==="/v1/days" && req.method==="GET"){
     await credentials(req,env,true);
-    const {results}=await env.DB.prepare("SELECT day,device,revision,count,updated_at FROM snapshots WHERE day<>? AND (device LIKE 'test-%')=? ORDER BY day DESC,device LIMIT 1000").bind(TEST_DAY,modeOf(u)==="test"?1:0).all();
+    const {results}=await env.DB.prepare("SELECT day,device,revision,count,updated_at FROM snapshots WHERE day<>? AND (CASE WHEN device LIKE 'beta-%' THEN 'beta' WHEN device LIKE 'test-%' THEN 'test' ELSE 'production' END)=? ORDER BY day DESC,device LIMIT 1000").bind(TEST_DAY,modeOf(u)).all();
     return {days:results,possiblyTruncated:results.length===1000};
   }
   if(path==="/v1/day" && req.method==="GET"){
     await credentials(req,env,true);const day=u.searchParams.get("day");
     requireThat(validDay(day)&&day!==TEST_DAY,"Datum ungültig");
-    const {results}=await env.DB.prepare("SELECT device,revision,payload,count,updated_at FROM snapshots WHERE day=? AND (device LIKE 'test-%')=? ORDER BY device LIMIT 100").bind(day,modeOf(u)==="test"?1:0).all();
+    const {results}=await env.DB.prepare("SELECT device,revision,payload,count,updated_at FROM snapshots WHERE day=? AND (CASE WHEN device LIKE 'beta-%' THEN 'beta' WHEN device LIKE 'test-%' THEN 'test' ELSE 'production' END)=? ORDER BY device LIMIT 100").bind(day,modeOf(u)).all();
     if(results.length===100)fail(409,"Gerätelimit erreicht; Auswertung nicht vollständig");
     const m=merge(results);
     return {day,...m,devices:results.map(({payload,...r})=>({...r,label:JSON.parse(payload).label,audit:JSON.parse(payload).audit}))};

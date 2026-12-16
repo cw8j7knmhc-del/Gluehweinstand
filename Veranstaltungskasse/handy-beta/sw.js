@@ -1,0 +1,4 @@
+const CACHE='vk-beta130-r1';const scope=new URL(self.registration.scope);const files=['index.html','core.js','sync.js','delta.js','tiles-v032.css','icon.svg','manifest.webmanifest'];function url(p){return new URL(p,scope).href;}
+self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(files.map(p=>new Request(url(p),{cache:'reload'})))).then(()=>self.skipWaiting())));
+self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
+self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==scope.origin||!u.pathname.startsWith(scope.pathname))return;const p=u.pathname.slice(scope.pathname.length)||'index.html';if(files.indexOf(p)<0)return;e.respondWith(caches.open(CACHE).then(c=>c.match(url(p))).then(r=>r||fetch(e.request)));});

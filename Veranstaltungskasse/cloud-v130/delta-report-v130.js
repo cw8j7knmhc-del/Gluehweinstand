@@ -9,7 +9,7 @@ function merge(day,mode,base,delta){
  var rows=map(),owners=map(),devices=map(),history=[],auditIds=map();
  function take(r,isDelta){
   if(!r||typeof r.id!=='string'||typeof r.device!=='string'||!r.record||r.record.id!==r.id||r.record.day!==day||!integer(r.revision)||!Array.isArray(r.record.audit))throw Error('Ungültiger Cloud-Vorgang');
-  if((mode==='test')!==(r.device.indexOf('test-')===0))throw Error('Test-/Produktivdaten vermischt');
+  var actual=r.device.indexOf('beta-')===0?'beta':r.device.indexOf('test-')===0?'test':'production';if(mode!==actual)throw Error('Beta-/Test-/Produktivdaten vermischt');
   if(own(owners,r.id)&&owners[r.id]!==r.device)throw Error('Vorgang mehreren Kassen zugeordnet');
   if(isDelta&&r.revision<1||!isDelta&&r.revision!==0)throw Error('Ungültige Vorgangsrevision');
   if(own(rows,r.id)&&(!isDelta||rows[r.id].revision!==0))throw Error('Doppelte Cloud-Vorgangs-ID');
@@ -32,7 +32,7 @@ function loadDay(req,day,mode,cb){
    if(code!==200||!b||b.day!==day||!integer(b.version)||!Array.isArray(b.records))return finish('Cloud-Tag nicht vollständig abrufbar');
    if(b.version!==version)return finish('Daten während Auswertung geändert. Bitte neu laden.');
    for(var i=0;i<b.records.length;i++){if(!b.records[i]||typeof b.records[i].id!=='string'||b.records[i].id<=cursor)return finish('Ungültige Cloud-Seitenfolge');cursor=b.records[i].id;delta.push(b.records[i]);}
-   if(b.next===null){try{finish(null,merge(day,mode,base,delta));}catch(e){finish(e.message);}return;}
+   if(b.next===null){try{var merged=merge(day,mode,base,delta);merged.version=version;finish(null,merged);}catch(e){finish(e.message);}return;}
    if(!b.records.length||b.next!==cursor)return finish('Ungültiger Cloud-Cursor');
    read();
   });

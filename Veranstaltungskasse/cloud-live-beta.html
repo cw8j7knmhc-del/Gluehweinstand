@@ -1,0 +1,155 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://veranstaltungskasse-api.5fv4zn6svc.workers.dev; form-action 'none'; base-uri 'none'"><title>BETA · Live-Auswertung</title><style>
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:#f3f5f7;color:#18212b;font:16px/1.45 system-ui,-apple-system,Arial,sans-serif}main{max-width:1180px;margin:auto;padding:20px}header{background:#243845;color:white;padding:18px 20px}header h1{font-size:23px;margin:0}header p{margin:3px 0;color:#d4e0e6}section,.card{background:white;border:1px solid #d6dde2;border-radius:12px;padding:16px;margin:12px 0}h2{font-size:19px;margin:0 0 10px}h3{font-size:17px;margin:0 0 8px}input,button{font:inherit;padding:10px 12px;border:1px solid #acbac4;border-radius:8px}input{max-width:100%;min-height:44px}button{background:#285b70;color:white;border:0;cursor:pointer;margin:4px 4px 4px 0}button.secondary{background:#e8eef1;color:#243845}button:disabled{opacity:.5;cursor:default}#key{display:block;width:100%;max-width:560px;margin:8px 0}.alert{background:#e6f0f3;border-radius:8px;padding:12px;color:#234b5b}.bad{background:#fce8e7;color:#902c2c}.metrics{display:flex;flex-wrap:wrap;margin:0 -5px}.metric{flex:1 1 155px;min-width:145px;background:#fff;border:1px solid #d6dde2;border-radius:10px;margin:5px;padding:14px}.metric small{display:block;color:#546573}.metric strong{display:block;font-size:23px;font-variant-numeric:tabular-nums;margin:4px 0}.tablewrap{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px}th{text-align:left;color:#536571;font-weight:600;background:#f3f6f7}th,td{padding:9px 10px;border-bottom:1px solid #e4e9ec;vertical-align:top}td:last-child{overflow-wrap:anywhere}label{display:inline-block;margin:4px 10px 4px 0}p.note{color:#536571;font-size:14px}#freshness{font-weight:600}@media(max-width:600px){main{padding:12px}.metric{min-width:135px}.metric strong{font-size:20px}section{padding:12px}}@media print{body{background:white}header{background:white;color:black}header p{color:black}#loginPanel,.controls,.alert{display:none!important}main{max-width:none;padding:0}section,.metric{break-inside:avoid;border-color:#aaa}table{font-size:11px}}
+</style></head><body><header><h1>BETA · Live-Auswertung</h1><p>Ausschließlich Beta-Geräte · keine echten Einnahmen</p></header><main><p id="notice" class="alert" role="status">Bitte mit ADMIN_KEY anmelden.</p><section id="loginPanel"><h2>Geschützter Zugang</h2><label for="key">Administrator-Schlüssel</label><input id="key" type="password" autocomplete="off" spellcheck="false"><button id="login">Auswertung öffnen</button><button id="setup" class="secondary">Beta-Datenbank vorbereiten</button><p class="note">Der Admin-Schlüssel bleibt nur im Arbeitsspeicher dieser Seite. Einrichtung legt zusätzliche Datenbanktabellen an, ohne Verkaufsdaten zu löschen.</p></section><div id="live" hidden><section class="controls"><h2>Neue Beta-Kasse verbinden</h2><button id="pairCode">6-stelligen Verbindungscode erzeugen</button><p id="pairDisplay" style="font-size:30px;font-weight:bold;letter-spacing:5px;margin:6px 0" aria-live="polite"></p><p id="pairHint" class="note">Einmalig gültig, 5 Minuten. Den Code am Handy unter Einstellungen → Geräteeinstellungen → Cloud-Verbindung eingeben.</p></section><section class="controls"><label>Von <input type="date" id="from"></label><label>Bis <input type="date" id="to"></label><button id="refresh">Aktualisieren</button><button id="logout" class="secondary">Abmelden</button><p class="note">Buchungstage gemäß den Kassendaten · automatische Abfrage alle 10 Sekunden bei geöffneter Ansicht.</p></section><section><h2>Kassengeräte und Aktualität</h2><p id="freshness"></p><div class="tablewrap"><table><thead><tr><th>Gerät / Slot</th><th>Status</th><th>Ausstehend</th><th>Letzte Meldung</th><th>Geräte-ID</th></tr></thead><tbody id="deviceRows"></tbody></table></div><p class="note">Eine letzte Meldung ist kein Beweis, dass das Gerät noch online ist. Nach 75 Sekunden ohne Meldung wird der Status als nicht aktuell gekennzeichnet.</p></section><div id="report" hidden><p id="rangeLabel"></p><div class="metrics"><div class="metric"><small>Produktumsatz ohne Pfand</small><strong id="sales"></strong></div><div class="metric"><small>Einnahmen inkl. Trinkgeld</small><strong id="income"></strong></div><div class="metric"><small>Trinkgeld</small><strong id="tip"></strong></div><div class="metric"><small>Verkaufte Stück</small><strong id="qty"></strong></div><div class="metric"><small>Verkaufsbuchungen</small><strong id="orders"></strong></div><div class="metric"><small>Alle Vorgänge</small><strong id="count"></strong></div></div><label class="controls"><input type="checkbox" id="showDeposit"> Pfand separat anzeigen</label><section id="depositPanel" hidden><h3>Pfand / Bargeldkontrolle</h3><div class="metrics"><div class="metric"><small>Pfand netto</small><strong id="deposit"></strong></div><div class="metric"><small>Bargeld inklusive Pfand</small><strong id="cash"></strong></div></div></section><section><h2>Umsatz je Kassengerät</h2><div class="tablewrap"><table><thead><tr><th>Kassenslot</th><th>Stück</th><th>Vorgänge</th><th>Umsatz</th><th>Trinkgeld</th><th>Ohne Pfand inkl. Trinkgeld</th></tr></thead><tbody id="slotRows"></tbody></table></div></section><section><h2>Umsatz je Buchungstag</h2><div class="tablewrap"><table><thead><tr><th>Datum</th><th>Stück</th><th>Vorgänge</th><th>Umsatz</th><th>Trinkgeld</th><th>Ohne Pfand inkl. Trinkgeld</th></tr></thead><tbody id="dayRows"></tbody></table></div></section><section><h2>Produkte</h2><div class="tablewrap"><table><thead><tr><th>Kategorie</th><th>Produkt</th><th>Menge</th><th>Umsatz</th></tr></thead><tbody id="productRows"></tbody></table></div></section><section><h2>Umsatz nach Stunden</h2><div class="tablewrap"><table><thead><tr><th>Buchungstag / Stunde</th><th>Stück</th><th>Vorgänge</th><th>Umsatz</th></tr></thead><tbody id="hourRows"></tbody></table></div></section><section><h2>Letzte 30 Vorgänge</h2><div class="tablewrap"><table><thead><tr><th>Zeit</th><th>Kasse</th><th>Produkte</th><th>Umsatz</th><th>Trinkgeld</th></tr></thead><tbody id="recentRows"></tbody></table></div></section><section class="controls"><h2>Gemeinsamer Export</h2><button id="exportCSV" disabled>Excel-kompatible CSV</button><button id="exportJSON" disabled>Vollständiger JSON-Export</button><button id="print" disabled>Bericht drucken / als PDF speichern</button><p class="note">Exportiert den bestätigten Cloud-Stand. Bei offline befindlichen Kassen können lokale Verkäufe noch fehlen. CSV ohne Pfand; JSON enthält alle Beträge und das Korrekturprotokoll.</p></section></div></div></main><script>
+/* Read-only delta report adapter: consistent day versions and owner validation.
+   ES5, no browser APIs required. The dashboard supplies authenticated requests. */
+(function(w){
+'use strict';
+function map(){return Object.create(null);}
+function own(m,k){return Object.prototype.hasOwnProperty.call(m,k);}
+function integer(n){return typeof n==='number'&&isFinite(n)&&Math.floor(n)===n&&n>=0;}
+function merge(day,mode,base,delta){
+ var rows=map(),owners=map(),devices=map(),history=[],auditIds=map();
+ function take(r,isDelta){
+  if(!r||typeof r.id!=='string'||typeof r.device!=='string'||!r.record||r.record.id!==r.id||r.record.day!==day||!integer(r.revision)||!Array.isArray(r.record.audit))throw Error('Ungültiger Cloud-Vorgang');
+  var actual=r.device.indexOf('beta-')===0?'beta':r.device.indexOf('test-')===0?'test':'production';if(mode!==actual)throw Error('Beta-/Test-/Produktivdaten vermischt');
+  if(own(owners,r.id)&&owners[r.id]!==r.device)throw Error('Vorgang mehreren Kassen zugeordnet');
+  if(isDelta&&r.revision<1||!isDelta&&r.revision!==0)throw Error('Ungültige Vorgangsrevision');
+  if(own(rows,r.id)&&(!isDelta||rows[r.id].revision!==0))throw Error('Doppelte Cloud-Vorgangs-ID');
+  owners[r.id]=r.device;rows[r.id]=r;
+ }
+ base.forEach(function(r){take(r,false);});delta.forEach(function(r){take(r,true);});
+ Object.keys(rows).sort().forEach(function(id){
+  var x=rows[id],r=x.record;if(!own(devices,x.device))devices[x.device]={device:x.device,audit:[],count:0};
+  if(r.archive){if(r.archive.id!==id||r.archive.date!==day)throw Error('Archivzuordnung ungültig');history.push(r.archive);devices[x.device].count++;}
+  r.audit.forEach(function(a){if(!a||!a.before||a.before.id!==id||own(auditIds,a.id))throw Error('Korrekturprotokoll widersprüchlich');auditIds[a.id]=true;devices[x.device].audit.push(a);});
+ });
+ return {day:day,history:history,ownership:Object.keys(owners).map(function(id){return [id,owners[id]];}),devices:Object.keys(devices).map(function(k){return devices[k];}),conflictIds:[],duplicateIds:[]};
+}
+function loadDay(req,day,mode,cb){
+ var base=[],delta=[],version=null,cursor='',pages=0,ended=false;
+ function finish(err,result){if(ended)return;ended=true;cb(err,result);}
+ function read(){
+  if(++pages>2000)return finish('Seitenlimit erreicht – Bericht nicht vollständig');
+  req('/v4/records?day='+encodeURIComponent(day)+'&mode='+mode+'&after='+encodeURIComponent(cursor),function(code,b){
+   if(code!==200||!b||b.day!==day||!integer(b.version)||!Array.isArray(b.records))return finish('Cloud-Tag nicht vollständig abrufbar');
+   if(b.version!==version)return finish('Daten während Auswertung geändert. Bitte neu laden.');
+   for(var i=0;i<b.records.length;i++){if(!b.records[i]||typeof b.records[i].id!=='string'||b.records[i].id<=cursor)return finish('Ungültige Cloud-Seitenfolge');cursor=b.records[i].id;delta.push(b.records[i]);}
+   if(b.next===null){try{var merged=merge(day,mode,base,delta);merged.version=version;finish(null,merged);}catch(e){finish(e.message);}return;}
+   if(!b.records.length||b.next!==cursor)return finish('Ungültiger Cloud-Cursor');
+   read();
+  });
+ }
+ req('/v4/base?day='+encodeURIComponent(day)+'&mode='+mode,function(code,b){
+  if(code!==200||!b||b.day!==day||!integer(b.version)||!Array.isArray(b.records))return finish('Alter Cloud-Stand nicht abrufbar');
+  base=b.records;version=b.version;read();
+ });
+}
+w.VKDeltaReport={merge:merge,loadDay:loadDay};
+}(window));
+
+(function(){
+'use strict';
+var BASE='https://veranstaltungskasse-api.5fv4zn6svc.workers.dev',TEST='2000-01-01',token='',epoch=0,busy=false,timer=null,cache=Object.create(null),report=null,rangeChanged=false;
+var $=function(id){return document.getElementById(id);};
+function node(tag,t){var e=document.createElement(tag);if(t!==undefined)e.textContent=String(t);return e;}
+function put(p,t){p.appendChild(node('td',t));}
+function rows(id,data){var root=$(id);root.textContent='';data.forEach(function(a){var r=node('tr');a.forEach(function(t){put(r,t);});root.appendChild(r);});}
+function money(n){return (n/100).toFixed(2).replace('.',',')+' €';}
+function int(n){return typeof n==='number'&&isFinite(n)&&Math.floor(n)===n&&Math.abs(n)<=9007199254740991;}
+function safeMap(){return Object.create(null);}
+function req(method,path,key,body,cb){var x=new XMLHttpRequest(),done=false;function finish(code,b){if(done)return;done=true;cb(code,b);}try{x.open(method,BASE+path,true);x.timeout=15000;if(key)x.setRequestHeader('Authorization','Bearer '+key);if(body!==null)x.setRequestHeader('Content-Type','application/json');x.onload=function(){var b=null;try{b=JSON.parse(x.responseText);}catch(e){}finish(x.status,b);};x.onerror=x.ontimeout=function(){finish(0,null);};x.send(body===null?null:JSON.stringify(body));}catch(e){finish(0,null);}}
+function validKey(k){return typeof k==='string'&&k.length>=32&&/^[\x21-\x7e]+$/.test(k);}
+function notice(t,bad){$('notice').textContent=t;$('notice').className=bad?'alert bad':'alert';}
+function resetReport(){report=null;$('report').hidden=true;$('exportCSV').disabled=true;$('exportJSON').disabled=true;$('print').disabled=true;}
+function statusText(d,now){var age=(now-Date.parse(d.last_seen))/1000;if(!isFinite(age)||age>75||age< -60)return 'Keine aktuelle Meldung';return {ready:'Zuletzt synchron gemeldet',syncing:'Übertragung läuft',paused:'Pausiert / Korrektur / Test',error:'Klärung erforderlich'}[d.state]||'Unbekannt';}
+function renderStatus(b){
+ if(!b||!Array.isArray(b.devices)||!isFinite(Date.parse(b.serverTime)))throw Error('Gerätestatus ungültig');
+ var d=safeMap(),now=Date.parse(b.serverTime);b.devices.forEach(function(r){d[r.slot]=r;});
+ 
+ var allCurrent=Object.keys(d).length>0;rows('deviceRows',Object.keys(d).sort().map(function(k){
+  var x=d[k];if(!x){allCurrent=false;return [k,'Noch nicht verbunden','–','–','–'];}
+  var status=statusText(x,now);if(status!=='Zuletzt synchron gemeldet'||x.pending!==0)allCurrent=false;
+  return [x.label+' ('+k+')',status,x.pending+' Tag(e)',new Date(x.last_seen).toLocaleString(),x.installation];
+ }));
+ $('freshness').textContent=allCurrent?'Alle registrierten bzw. erwarteten Kassen haben zuletzt einen synchronen Stand gemeldet.':'Mindestens eine Kasse ist nicht aktuell bestätigt. Angezeigte Summen entsprechen nur den hochgeladenen Daten.';
+}
+function sumDays(days){
+ var totals={sales:0,tip:0,deposit:0,cash:0,qty:0,count:0,orders:0,returns:0},products=safeMap(),slots=safeMap(),hours=safeMap(),calendar=safeMap(),ids=safeMap(),txs=[],audit=[];
+ function empty(){return {sales:0,tip:0,deposit:0,cash:0,qty:0,count:0};}
+ function add(t,b,qty){b.sales+=t.drinkSum;b.tip+=t.tip;b.deposit+=(t.out-t.back)*t.deposit;b.cash+=t.total;b.qty+=qty;b.count++;}
+ days.forEach(function(day){
+  if(!day||day.day===TEST||!Array.isArray(day.history)||!Array.isArray(day.ownership)||!Array.isArray(day.conflictIds)||day.conflictIds.length||!Array.isArray(day.duplicateIds)||day.duplicateIds.length||!Array.isArray(day.devices))throw Error('Vorgangskonflikt oder unvollständiger Tag – keine Gesamtsumme');
+  var owners=safeMap(),local=safeMap();day.ownership.forEach(function(e){if(!Array.isArray(e)||typeof e[0]!=='string'||typeof e[1]!=='string'||owners[e[0]]!==undefined||ids[e[0]]!==undefined)throw Error('Vorgangs-ID in mehreren Buchungstagen');owners[e[0]]=e[1];ids[e[0]]=day.day;});
+  day.devices.forEach(function(d){if(!slots[d.device])slots[d.device]=empty();if(!Array.isArray(d.audit))throw Error('Korrekturprotokoll fehlt');d.audit.forEach(function(a){if(!a.before||owners[a.before.id]!==d.device)throw Error('Korrekturzuordnung ungültig');audit.push({slot:d.device,event:a});});});
+  day.history.forEach(function(t){
+   var slot=owners[t.id];if(!slot||!slots[slot]||local[t.id]||t.date!==day.day||!Array.isArray(t.items)||!['drinkSum','tip','out','back','deposit','total'].every(function(k){return int(t[k]);}))throw Error('Vorgang ungültig');
+   local[t.id]=true;var qty=0;
+   t.items.forEach(function(p){var revenue=Array.isArray(p.promos)?p.revenue:p.qty*p.price;if(!int(p.qty)||p.qty<1||!int(revenue))throw Error('Position ungültig');qty+=p.qty;var key=JSON.stringify([p.category||'Ohne Kategorie',p.name]),r=products[key]||(products[key]={category:p.category||'Ohne Kategorie',name:p.name,qty:0,revenue:0});r.qty+=p.qty;r.revenue+=revenue;});
+   var dep=(t.out-t.back)*t.deposit;if(!int(dep)||t.drinkSum+t.tip+dep!==t.total)throw Error('Beträge stimmen nicht');
+   add(t,totals,qty);add(t,slots[slot],qty);if(qty>0)totals.orders++;else if(t.back>0)totals.returns++;
+   var k=day.day+' '+(/^\d\d:\d\d/.test(t.localTime)?t.localTime.slice(0,2)+':00':'unbekannt'),h=hours[k]||(hours[k]=empty());add(t,h,qty);
+   var a=calendar[day.day]||(calendar[day.day]=empty());add(t,a,qty);
+   txs.push({slot:slot,transaction:t});
+  });
+ });
+ var check=Object.keys(products).reduce(function(s,k){return s+products[k].revenue;},0);if(check!==totals.sales||totals.sales+totals.tip+totals.deposit!==totals.cash)throw Error('Kontrollsummen stimmen nicht');
+ return {totals:totals,products:products,slots:slots,hours:hours,calendar:calendar,txs:txs,audit:audit};
+}
+function render(r,from,to){
+ var t=r.totals;$('sales').textContent=money(t.sales);$('income').textContent=money(t.sales+t.tip);$('tip').textContent=money(t.tip);$('qty').textContent=t.qty;$('orders').textContent=t.orders;$('count').textContent=t.count;$('deposit').textContent=money(t.deposit);$('cash').textContent=money(t.cash);
+ $('rangeLabel').textContent=from+' bis '+to+' · bestätigter Cloud-Stand '+new Date().toLocaleString();
+ rows('slotRows',Object.keys(r.slots).sort().map(function(k){var x=r.slots[k];return [k,x.qty,x.count,money(x.sales),money(x.tip),money(x.sales+x.tip)];}));
+ rows('dayRows',Object.keys(r.calendar).sort().map(function(k){var x=r.calendar[k];return [k,x.qty,x.count,money(x.sales),money(x.tip),money(x.sales+x.tip)];}));
+ rows('productRows',Object.keys(r.products).map(function(k){return r.products[k];}).sort(function(a,b){return a.category.localeCompare(b.category)||b.qty-a.qty||a.name.localeCompare(b.name);}).map(function(x){return [x.category,x.name,x.qty,money(x.revenue)];}));
+ rows('hourRows',Object.keys(r.hours).sort().map(function(k){var x=r.hours[k];return [k,x.qty,x.count,money(x.sales)];}));
+ rows('recentRows',r.txs.slice().sort(function(a,b){return (b.transaction.calendarDate+' '+b.transaction.localTime).localeCompare(a.transaction.calendarDate+' '+a.transaction.localTime);}).slice(0,30).map(function(e){var t=e.transaction;return [t.calendarDate+' '+t.localTime,e.slot,t.items.map(function(p){return p.qty+'× '+p.name;}).join(', ')||'Pfandbewegung',money(t.drinkSum),money(t.tip)];}));
+ $('report').hidden=false;$('exportCSV').disabled=false;$('exportJSON').disabled=false;$('print').disabled=false;
+}
+function poll(){
+ if(!token||busy||document.hidden)return;var e=epoch,selectedFrom=$('from').value,selectedTo=$('to').value;busy=true;function current(){return e===epoch&&!!token;}
+ function fail(msg,conflict){if(!current())return;busy=false;notice(msg,true);$('exportCSV').disabled=true;$('exportJSON').disabled=true;$('print').disabled=true;if(conflict)resetReport();}
+ req('GET','/v2/status?mode=beta',token,null,function(code,b){if(!current())return;if(code!==200)return fail(code===401?'Admin-Schlüssel ungültig.':'Status nicht erreichbar (HTTP '+code+'). Falls nötig Cloud v2 einmalig vorbereiten.',false);
+ try{renderStatus(b);}catch(err){return fail(err.message,true);}
+ req('GET','/v4/index?mode=beta',token,null,function(code,m){if(!current())return;if(code!==200||!m||!Array.isArray(m.days))return fail('Tagesliste nicht erreichbar (HTTP '+code+').',false);if(m.possiblyTruncated)return fail('Tagesliste unvollständig – keine Gesamtsumme.',true);
+ var by=safeMap();m.days.forEach(function(x){if(x.day!==TEST){by[x.day]=x.version;}});
+ var dates=Object.keys(by).sort();if(!dates.length){busy=false;resetReport();notice('Noch keine Beta-Kassendaten in der Cloud.');return;}
+ if(!selectedFrom&&!selectedTo){selectedTo=dates[dates.length-1];var week=new Date(selectedTo+'T00:00:00Z');week.setUTCDate(week.getUTCDate()-6);var earliest=week.toISOString().slice(0,10);selectedFrom=dates.filter(function(k){return k>=earliest;})[0]||selectedTo;$('from').value=selectedFrom;$('to').value=selectedTo;}
+ if($('from').value!==selectedFrom||$('to').value!==selectedTo){busy=false;return;}
+ if(!selectedFrom||!selectedTo||selectedFrom>selectedTo){busy=false;resetReport();notice('Gültigen Zeitraum auswählen.',true);return;}
+ var pick=dates.filter(function(k){return k>=selectedFrom&&k<=selectedTo;});if(pick.length>60)return fail('Bitte höchstens 60 gespeicherte Verkaufstage gleichzeitig auswählen.',true);
+ var collected=[],i=0;
+ function next(){if(!current())return;if($('from').value!==selectedFrom||$('to').value!==selectedTo){busy=false;return;}
+  if(i===pick.length){try{var r=sumDays(collected);r.from=selectedFrom;r.to=selectedTo;r.at=new Date().toISOString();report=r;render(r,selectedFrom,selectedTo);notice('Live-Aktualisierung aktiv · letzte Abfrage '+new Date().toLocaleTimeString());}catch(err){return fail(err.message,true);}busy=false;return;}
+  var day=pick[i++],sig=JSON.stringify(by[day]);if(cache[day]&&cache[day].sig===sig){collected.push(cache[day].body);next();return;}
+  window.VKDeltaReport.loadDay(function(path,cb){req('GET',path,token,null,cb);},day,'beta',function(err,b){if(!current())return;if(err||!b||b.version!==by[day])return fail(err||'Tag wurde während der Abfrage geändert. Erneute Abfrage folgt.',true);cache[day]={sig:sig,body:b};collected.push(b);next();});
+ }next();
+ });});
+}
+function login(setup){var k=$('key').value.trim();if(!validKey(k)){notice('Bitte gültigen ADMIN_KEY eingeben.',true);return;}if(setup&&!window.confirm('Beta-Datenbank vorbereiten? Es werden zusätzliche Tabellen und Schutzregeln angelegt. Bestehende Verkaufsdaten werden nicht gelöscht.'))return;
+ $('key').value='';epoch++;busy=true;token=k;cache=safeMap();resetReport();var e=epoch;
+ req('GET','/health','',null,function(code,b){if(e!==epoch)return;if(code!==200||!b||b.ok!==true||b.api!==2||b.pairing!==1||b.beta!==1){busy=false;token='';notice('Worker mit Einmalcode-Funktion noch nicht aktiv. Bitte zuerst aktualisierten Worker-Code deployen.',true);return;}
+ function start(){if(e!==epoch)return;busy=false;$('loginPanel').hidden=true;$('live').hidden=false;poll();if(timer)clearInterval(timer);timer=setInterval(poll,10000);}
+ if(!setup){start();return;}req('POST','/v4/setup',token,null,function(code,b){if(e!==epoch)return;if(code!==200||!b||b.ok!==true){busy=false;token='';notice('Einrichtung fehlgeschlagen (HTTP '+code+'). '+(b&&b.error?b.error:''),true);return;}start();});
+ });
+}
+function logout(){$('pairDisplay').textContent='';epoch++;token='';busy=false;cache=safeMap();resetReport();if(timer)clearInterval(timer);timer=null;$('live').hidden=true;$('loginPanel').hidden=false;notice('Abgemeldet.');}
+function csvCell(v){var s=String(v===null||v===undefined?'':v);if(typeof v==='string'&&/^[=+\-@\t\r\n]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';}
+function save(content,type,name){var a=node('a'),url=URL.createObjectURL(new Blob([content],{type:type}));a.href=url;a.download=name;document.body.appendChild(a);a.click();document.body.removeChild(a);setTimeout(function(){URL.revokeObjectURL(url);},30000);}
+$('exportCSV').onclick=function(){if(!report)return;var a=[['Buchungstag','Kalenderdatum','Uhrzeit','Kassenslot','Gerätename','Benutzer','Vorgang-ID','Produkte','Produktumsatz EUR','Trinkgeld EUR','Einnahmen ohne Pfand EUR','Cloud-Stand UTC']];function dec(n){return (n/100).toFixed(2).replace('.',',');}report.txs.forEach(function(e){var t=e.transaction;a.push([t.date,t.calendarDate,t.localTime,e.slot,t.device,t.profileName,t.id,t.items.map(function(p){return p.qty+'x '+p.name;}).join(' / '),dec(t.drinkSum),dec(t.tip),dec(t.drinkSum+t.tip),report.at]);});save('\ufeff'+a.map(function(r){return r.map(csvCell).join(';');}).join('\r\n'),'text/csv;charset=utf-8','BETA_Veranstaltung_'+report.from+'_'+report.to+'.csv');};
+$('exportJSON').onclick=function(){if(report)save(JSON.stringify({format:'veranstaltungskasse-cloud-export',schema:1,from:report.from,to:report.to,createdAt:report.at,transactions:report.txs,audit:report.audit},null,2),'application/json','BETA_Veranstaltung_'+report.from+'_'+report.to+'.json');};
+var pairTimer=null;
+$('pairCode').onclick=function(){if(!token)return;var e=epoch,btn=this;btn.disabled=true;$('pairDisplay').textContent='';if(pairTimer)clearTimeout(pairTimer);
+ req('POST','/v3/pair-code',token,{mode:'beta'},function(code,b){btn.disabled=false;if(e!==epoch)return;
+ if(code!==200||!b||!/^\d{6}$/.test(b.code)){$('pairHint').textContent=b&&b.error?b.error:'Einmalcode-Funktion zuerst aktivieren.';return;}
+ $('pairDisplay').textContent=b.code;$('pairHint').textContent='Diesen Code jetzt am Handy eingeben. 5 Minuten gültig, nur einmal verwendbar.';
+ pairTimer=setTimeout(function(){$('pairDisplay').textContent='';$('pairHint').textContent='Code abgelaufen. Bei Bedarf neuen Code erzeugen.';},300000);
+ });
+};
+$('print').onclick=function(){if(report)window.print();};$('login').onclick=function(){login(false);};$('setup').onclick=function(){login(true);};$('logout').onclick=logout;$('refresh').onclick=poll;
+$('from').onchange=$('to').onchange=function(){resetReport();poll();};
+$('showDeposit').onchange=function(){$('depositPanel').hidden=!this.checked;};
+document.addEventListener('visibilitychange',function(){if(!document.hidden)poll();});
+window.addEventListener('pagehide',logout);
+}());
+</script></body></html>
