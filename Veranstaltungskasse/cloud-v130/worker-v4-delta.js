@@ -199,21 +199,21 @@ function stationItems(tx,station){
 }
 function outputProjection(record,station){
   const items=stationItems(record.archive,station);
-  let previous=[],changed=false;
+  let previous=[],changed=false,lastChange='';
   for(const a of record.audit){
     const before=stationItems(a.before,station);
     if(before.length)previous=before;
-    if((a.kind==="correct"||a.kind==="void")&&!same(before,stationItems(a.after,station)))changed=true;
+    if((a.kind==="correct"||a.kind==="void")&&!same(before,stationItems(a.after,station))){changed=true;lastChange=a.id;}
   }
   if(!items.length&&!previous.length)return null;
   const cancelled=!items.length;
-  return {items:(cancelled?previous:items).map(p=>({name:p.name,qty:p.qty})),signature:JSON.stringify(items),cancelled,changed:changed||cancelled};
+  return {items:(cancelled?previous:items).map(p=>({name:p.name,qty:p.qty})),signature:JSON.stringify([items,lastChange]),cancelled,changed:changed||cancelled};
 }
 function outputOrder(row,station){
   const record=JSON.parse(row.payload),p=outputProjection(record,station);
   if(!p)return {id:row.id,removed:true};
   const tx=record.archive||record.audit[0].before;
-  return {id:row.id,number:"B-"+row.number,device:tx.device,time:tx.localTime,timestamp:tx.timestamp,items:p.items,cancelled:p.cancelled,changed:p.changed,done:!p.cancelled&&row.signature===p.signature&&row.done===1,recordRevision:row.record_revision,statusRevision:row.status_revision||0};
+  return {id:row.id,number:"B-"+row.number,reference:row.id.split("-").slice(-1)[0].slice(-8).toUpperCase(),device:tx.device,time:tx.localTime,timestamp:tx.timestamp,items:p.items,cancelled:p.cancelled,changed:p.changed,done:!p.cancelled&&row.signature===p.signature&&row.done===1,recordRevision:row.record_revision,statusRevision:row.status_revision||0};
 }
 
 const DELTA_DDL=[
@@ -429,7 +429,7 @@ async function route(req,env){
   if(path==="/v3/devices" && req.method==="GET"){
     await credentials(req,env,true);
     const mode=modeOf(u);
-    const {results}=await env.DB.prepare("SELECT c.slot,c.label,c.revoked,c.created_at,d.last_seen,d.state FROM cloud_credentials c LEFT JOIN cloud_devices d ON d.slot=c.slot WHERE (CASE WHEN c.slot LIKE 'beta-%' THEN 'beta' WHEN c.slot LIKE 'test-%' THEN 'test' ELSE 'production' END)=? ORDER BY c.created_at DESC LIMIT 100").bind(mode).all();
+    const {results}=await env.DB.prepare("SELECT c.slot,c.label,c.revoked,c.created_at,d.last_seen,d.state FROM cloud_credentials c LEFT JOIN cloud_devices d ON d.slot=c.slot WHERE c.slot NOT LIKE 'bf-%' AND c.slot NOT LIKE 'bd-%' AND (CASE WHEN c.slot LIKE 'beta-%' THEN 'beta' WHEN c.slot LIKE 'test-%' THEN 'test' ELSE 'production' END)=? ORDER BY c.created_at DESC LIMIT 100").bind(mode).all();
     return {devices:results,possiblyTruncated:results.length===100};
   }
   if(path==="/v2/register" && req.method==="POST"){
