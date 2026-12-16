@@ -26,6 +26,7 @@ async function credentials(req,env,admin) {
     if(!row||row.revoked||!equalSecret(await digest(token),row.token_hash))fail(401,"Nicht autorisiert");
     return slot;
   }
+  if(/^(bf|bd)-/.test(slot))fail(403,"Ausgabegerät hat keine Kassenberechtigung");
   let keys;
   try { keys=JSON.parse(env.DEVICE_KEYS || "{}"); } catch { fail(503,"Konfiguration fehlt"); }
   if(!SLOT.test(slot) || !keys || !Object.prototype.hasOwnProperty.call(keys,slot) ||
@@ -183,6 +184,38 @@ async function installation(req,env,slot) {
   if(!row||row.installation!==id)fail(409,"Kassenschlüssel ist einem anderen Gerät zugeordnet");
   return id;
 }
+
+async function monitorCredentials(req,env){
+  const slot=req.headers.get("X-Device")||"",id=req.headers.get("X-Installation")||"",token=(req.headers.get("Authorization")||"").replace(/^Bearer /,"");
+  if(!/^(bf|bd)-[a-f0-9]{32}$/.test(slot)||id!==slot.slice(3)||!/^[a-f0-9]{64}$/.test(token))fail(401,"Ausgabegerät nicht angemeldet");
+  const row=await env.DB.prepare("SELECT token_hash,revoked FROM cloud_credentials WHERE slot=?").bind(slot).first();
+  if(!row||row.revoked||!equalSecret(await digest(token),row.token_hash))fail(401,"Ausgabegerät nicht autorisiert");
+  return slot.startsWith("bf-")?"food":"drink";
+}
+function stationItems(tx,station){
+  if(!tx)return [];
+  const cat=station==="food"?"speisen":"getränke";
+  return tx.items.filter(p=>p.category.trim().toLowerCase()===cat).map(p=>({id:p.id,name:p.name,qty:p.qty})).sort((a,b)=>a.id.localeCompare(b.id));
+}
+function outputProjection(record,station){
+  const items=stationItems(record.archive,station);
+  let previous=[],changed=false;
+  for(const a of record.audit){
+    const before=stationItems(a.before,station);
+    if(before.length)previous=before;
+    if((a.kind==="correct"||a.kind==="void")&&!same(before,stationItems(a.after,station)))changed=true;
+  }
+  if(!items.length&&!previous.length)return null;
+  const cancelled=!items.length;
+  return {items:(cancelled?previous:items).map(p=>({name:p.name,qty:p.qty})),signature:JSON.stringify(items),cancelled,changed:changed||cancelled};
+}
+function outputOrder(row,station){
+  const record=JSON.parse(row.payload),p=outputProjection(record,station);
+  if(!p)return {id:row.id,removed:true};
+  const tx=record.archive||record.audit[0].before;
+  return {id:row.id,number:"B-"+row.number,device:tx.device,time:tx.localTime,timestamp:tx.timestamp,items:p.items,cancelled:p.cancelled,changed:p.changed,done:!p.cancelled&&row.signature===p.signature&&row.done===1,recordRevision:row.record_revision,statusRevision:row.status_revision||0};
+}
+
 const DELTA_DDL=[
   "CREATE TABLE IF NOT EXISTS cloud_records (id TEXT PRIMARY KEY, device TEXT NOT NULL, day TEXT NOT NULL, revision INTEGER NOT NULL CHECK(revision>=1), legacy_revision INTEGER NOT NULL CHECK(legacy_revision>=0), payload TEXT NOT NULL, updated_at TEXT NOT NULL)",
   "CREATE INDEX IF NOT EXISTS cloud_records_device_day ON cloud_records(device,day)",
@@ -199,16 +232,77 @@ const DELTA_DDL=[
   "CREATE TRIGGER IF NOT EXISTS cloud_day_snapshot_insert AFTER INSERT ON snapshots WHEN NEW.day<>'2000-01-01' BEGIN INSERT INTO cloud_day_state(day,mode,version) VALUES(NEW.day,CASE WHEN NEW.device LIKE 'beta-%' THEN 'beta' WHEN NEW.device LIKE 'test-%' THEN 'test' ELSE 'production' END,1) ON CONFLICT(day,mode) DO UPDATE SET version=version+1; END",
   "CREATE TRIGGER IF NOT EXISTS cloud_day_snapshot_update AFTER UPDATE ON snapshots WHEN NEW.day<>'2000-01-01' BEGIN INSERT INTO cloud_day_state(day,mode,version) VALUES(NEW.day,CASE WHEN NEW.device LIKE 'beta-%' THEN 'beta' WHEN NEW.device LIKE 'test-%' THEN 'test' ELSE 'production' END,1) ON CONFLICT(day,mode) DO UPDATE SET version=version+1; END",
   "CREATE TRIGGER IF NOT EXISTS cloud_snapshot_no_delete BEFORE DELETE ON snapshots WHEN OLD.day<>'2000-01-01' BEGIN SELECT RAISE(ABORT,'CLOUD_ARCHIVE_IMMUTABLE'); END",
-  "INSERT OR IGNORE INTO cloud_day_state(day,mode,version) SELECT day,CASE WHEN device LIKE 'beta-%' THEN 'beta' WHEN device LIKE 'test-%' THEN 'test' ELSE 'production' END,1 FROM snapshots WHERE day<>'2000-01-01' UNION SELECT day,CASE WHEN device LIKE 'beta-%' THEN 'beta' WHEN device LIKE 'test-%' THEN 'test' ELSE 'production' END,1 FROM cloud_records"
+  "INSERT OR IGNORE INTO cloud_day_state(day,mode,version) SELECT day,CASE WHEN device LIKE 'beta-%' THEN 'beta' WHEN device LIKE 'test-%' THEN 'test' ELSE 'production' END,1 FROM snapshots WHERE day<>'2000-01-01' UNION SELECT day,CASE WHEN device LIKE 'beta-%' THEN 'beta' WHEN device LIKE 'test-%' THEN 'test' ELSE 'production' END,1 FROM cloud_records",
+  "CREATE TABLE IF NOT EXISTS cloud_beta_event (event_id TEXT PRIMARY KEY, day TEXT NOT NULL, starts_at TEXT NOT NULL, state TEXT NOT NULL CHECK(state IN ('active','closed')))",
+  "CREATE UNIQUE INDEX IF NOT EXISTS cloud_beta_one_active ON cloud_beta_event(state) WHERE state='active'",
+  "CREATE TABLE IF NOT EXISTS cloud_beta_order_number (number INTEGER PRIMARY KEY AUTOINCREMENT, event_id TEXT NOT NULL, id TEXT NOT NULL, UNIQUE(event_id,id))",
+  "CREATE TABLE IF NOT EXISTS cloud_beta_output_status (event_id TEXT NOT NULL, id TEXT NOT NULL, station TEXT NOT NULL CHECK(station IN ('food','drink')), signature TEXT NOT NULL, revision INTEGER NOT NULL CHECK(revision>=1), done INTEGER NOT NULL CHECK(done IN (0,1)), updated_at TEXT NOT NULL, PRIMARY KEY(event_id,id,station))",
+  "CREATE TABLE IF NOT EXISTS cloud_beta_feed (seq INTEGER PRIMARY KEY AUTOINCREMENT, event_id TEXT NOT NULL, id TEXT NOT NULL)",
+  "CREATE INDEX IF NOT EXISTS cloud_beta_feed_event ON cloud_beta_feed(event_id,seq)",
+  "CREATE TRIGGER IF NOT EXISTS cloud_beta_order_insert AFTER INSERT ON cloud_records BEGIN INSERT OR IGNORE INTO cloud_beta_order_number(event_id,id) SELECT e.event_id,NEW.id FROM cloud_beta_event e WHERE e.state='active' AND e.day=NEW.day AND NEW.device LIKE 'beta-%' AND COALESCE(json_extract(NEW.payload,'$.archive.timestamp'),json_extract(NEW.payload,'$.audit[0].before.timestamp'),'')>=e.starts_at; INSERT INTO cloud_beta_feed(event_id,id) SELECT e.event_id,NEW.id FROM cloud_beta_event e WHERE e.state='active' AND e.day=NEW.day AND NEW.device LIKE 'beta-%' AND COALESCE(json_extract(NEW.payload,'$.archive.timestamp'),json_extract(NEW.payload,'$.audit[0].before.timestamp'),'')>=e.starts_at; END",
+  "CREATE TRIGGER IF NOT EXISTS cloud_beta_order_update AFTER UPDATE ON cloud_records BEGIN INSERT OR IGNORE INTO cloud_beta_order_number(event_id,id) SELECT e.event_id,NEW.id FROM cloud_beta_event e WHERE e.state='active' AND e.day=NEW.day AND NEW.device LIKE 'beta-%' AND COALESCE(json_extract(NEW.payload,'$.archive.timestamp'),json_extract(NEW.payload,'$.audit[0].before.timestamp'),'')>=e.starts_at; INSERT INTO cloud_beta_feed(event_id,id) SELECT e.event_id,NEW.id FROM cloud_beta_event e WHERE e.state='active' AND e.day=NEW.day AND NEW.device LIKE 'beta-%' AND COALESCE(json_extract(NEW.payload,'$.archive.timestamp'),json_extract(NEW.payload,'$.audit[0].before.timestamp'),'')>=e.starts_at; END",
+  "CREATE TRIGGER IF NOT EXISTS cloud_beta_status_insert AFTER INSERT ON cloud_beta_output_status BEGIN INSERT INTO cloud_beta_feed(event_id,id) VALUES(NEW.event_id,NEW.id); END",
+  "CREATE TRIGGER IF NOT EXISTS cloud_beta_status_update AFTER UPDATE ON cloud_beta_output_status BEGIN INSERT INTO cloud_beta_feed(event_id,id) VALUES(NEW.event_id,NEW.id); END"
 ];
 async function route(req,env){
   const u=new URL(req.url),path=u.pathname;
   if(req.method==="GET" && path==="/health") {
     await env.DB.prepare("SELECT 1 AS ok").first();
-    return {ok:true,api:2,pairing:1,delta:1,beta:1};
+    return {ok:true,api:2,pairing:1,delta:1,beta:1,output:1};
   }
 
   // v4 is staged only: dashboards must use the delta read API before deployment.
+
+  if(path==="/v5/event" && req.method==="GET"){
+    await credentials(req,env,true);
+    const event=await env.DB.prepare("SELECT event_id,day,starts_at,state FROM cloud_beta_event WHERE state='active'").first();
+    return {event};
+  }
+  if(path==="/v5/event" && req.method==="POST"){
+    await credentials(req,env,true);
+    const p=await readJson(req);requireThat(p&&validDay(p.day)&&p.day!==TEST_DAY,"Veranstaltungstag ungültig");
+    const id=crypto.randomUUID(),at=new Date().toISOString();
+    try{
+      const r=await env.DB.prepare("INSERT INTO cloud_beta_event(event_id,day,starts_at,state) VALUES(?,?,?,'active')").bind(id,p.day,at).run();
+      if(r.meta.changes!==1)fail(409,"Veranstaltung konnte nicht begonnen werden");
+    }catch(e){if(e.status)throw e;fail(409,"Es ist bereits eine Beta-Veranstaltung aktiv");}
+    return {ok:true,event:{event_id:id,day:p.day,starts_at:at,state:"active"}};
+  }
+  if(path==="/v5/event-close" && req.method==="POST"){
+    await credentials(req,env,true);const p=await readJson(req);requireThat(p&&str(p.event,64),"Veranstaltung ungültig");
+    const r=await env.DB.prepare("UPDATE cloud_beta_event SET state='closed' WHERE event_id=? AND state='active'").bind(p.event).run();
+    if(r.meta.changes!==1)fail(409,"Veranstaltung nicht mehr aktiv");
+    return {ok:true};
+  }
+  if(path==="/v5/output" && req.method==="GET"){
+    const station=await monitorCredentials(req,env),clientEvent=u.searchParams.get("event")||"",after=Number(u.searchParams.get("after")||"0");
+    requireThat(int(after)&&str(clientEvent,64,true),"Ausgabe-Cursor ungültig");
+    const event=await env.DB.prepare("SELECT event_id,day,starts_at FROM cloud_beta_event WHERE state='active'").first();
+    if(!event)return {event:null,orders:[],cursor:0,more:false,serverTime:new Date().toISOString()};
+    const reset=clientEvent!==event.event_id,cursor=reset?0:after;
+    // Feed is append-only. Every changed sale/status creates one entry in the same DB transaction.
+    const {results}=await env.DB.prepare("SELECT f.seq,f.id,n.number,r.revision AS record_revision,r.payload,s.signature,s.revision AS status_revision,s.done FROM cloud_beta_feed f JOIN cloud_beta_order_number n ON n.event_id=f.event_id AND n.id=f.id JOIN cloud_records r ON r.id=f.id LEFT JOIN cloud_beta_output_status s ON s.event_id=f.event_id AND s.id=f.id AND s.station=? WHERE f.event_id=? AND f.seq>? ORDER BY f.seq LIMIT 101").bind(station,event.event_id,cursor).all();
+    const page=results.slice(0,100);
+    return {event,reset,orders:page.map(r=>outputOrder(r,station)),cursor:page.length?page[page.length-1].seq:cursor,more:results.length>100,serverTime:new Date().toISOString()};
+  }
+  if(path==="/v5/output" && req.method==="POST"){
+    const station=await monitorCredentials(req,env),p=await readJson(req);
+    requireThat(p&&str(p.event,64)&&str(p.id,200)&&int(p.recordRevision,1)&&int(p.statusRevision)&&typeof p.done==="boolean","Ausgabestatus ungültig");
+    const row=await env.DB.prepare("SELECT r.id,r.revision AS record_revision,r.payload,s.signature,s.revision AS status_revision,s.done FROM cloud_beta_order_number n JOIN cloud_beta_event e ON e.event_id=n.event_id AND e.state='active' JOIN cloud_records r ON r.id=n.id LEFT JOIN cloud_beta_output_status s ON s.event_id=n.event_id AND s.id=n.id AND s.station=? WHERE n.event_id=? AND n.id=?").bind(station,p.event,p.id).first();
+    if(!row||row.record_revision!==p.recordRevision)fail(409,"Bestellung geändert oder Veranstaltung beendet. Neu laden.");
+    const q=outputProjection(JSON.parse(row.payload),station);
+    if(!q||q.cancelled)fail(409,"Bestellung storniert oder für diese Ausgabe nicht vorhanden");
+    if((row.status_revision||0)!==p.statusRevision){
+      if(row.signature===q.signature&&row.done===(p.done?1:0))return {ok:true,unchanged:true};
+      fail(409,"Ausgabestatus bereits geändert. Neu laden.");
+    }
+    const at=new Date().toISOString();
+    // Atomic compare-and-swap checks event state AND sale revision AND output revision.
+    const r=await env.DB.prepare("INSERT INTO cloud_beta_output_status(event_id,id,station,signature,revision,done,updated_at) SELECT ?,?,?,?,1,?,? WHERE EXISTS(SELECT 1 FROM cloud_beta_event WHERE event_id=? AND state='active') AND EXISTS(SELECT 1 FROM cloud_records WHERE id=? AND revision=?) AND COALESCE((SELECT revision FROM cloud_beta_output_status WHERE event_id=? AND id=? AND station=?),0)=? ON CONFLICT(event_id,id,station) DO UPDATE SET signature=excluded.signature,revision=cloud_beta_output_status.revision+1,done=excluded.done,updated_at=excluded.updated_at WHERE cloud_beta_output_status.revision=?").bind(p.event,p.id,station,q.signature,p.done?1:0,at,p.event,p.id,p.recordRevision,p.event,p.id,station,p.statusRevision,p.statusRevision).run();
+    if(r.meta.changes!==1)fail(409,"Bestellung oder Ausgabestatus inzwischen geändert. Neu laden.");
+    return {ok:true};
+  }
+
   if(path==="/v4/setup" && req.method==="POST"){
     await credentials(req,env,true);
     await env.DB.batch(DELTA_DDL.map(sql=>env.DB.prepare(sql)));
@@ -307,15 +401,15 @@ async function route(req,env){
   }
   if(path==="/v3/pair-code" && req.method==="POST"){
     await credentials(req,env,true);
-    const p=await readJson(req);requireThat(p&&(p.mode==="test"||p.mode==="production"||p.mode==="beta"),"Modus fehlt");
+    const p=await readJson(req);requireThat(p&&(["test","production","beta","beta-food","beta-drink"].includes(p.mode)),"Modus fehlt");
     const code=newCode(),hash=await codeHash(code,env),expires=Date.now()+300000;
     await env.DB.prepare("INSERT INTO cloud_pair(id,code_hash,mode,expires,attempts) VALUES(1,?,?,?,5) ON CONFLICT(id) DO UPDATE SET code_hash=excluded.code_hash,mode=excluded.mode,expires=excluded.expires,attempts=5").bind(hash,p.mode,expires).run();
     return {ok:true,code,expires,mode:p.mode};
   }
   if(path==="/v3/pair" && req.method==="POST"){
     const p=await readJson(req);
-    requireThat(p&&/^[0-9]{6}$/.test(p.code)&&INSTALL.test(p.id)&&/^[a-f0-9]{64}$/.test(p.token)&&str(p.label,40)&&(p.mode==="test"||p.mode==="production"||p.mode==="beta"),"Ungültige Anmeldung");
-    const slot=(p.mode==="beta"?"beta-":p.mode==="test"?"test-":"dev-")+p.id,hash=await digest(p.token),now=Date.now(),ch=await codeHash(p.code,env);
+    requireThat(p&&/^[0-9]{6}$/.test(p.code)&&INSTALL.test(p.id)&&/^[a-f0-9]{64}$/.test(p.token)&&str(p.label,40)&&(["test","production","beta","beta-food","beta-drink"].includes(p.mode)),"Ungültige Anmeldung");
+    const slot=(p.mode==="beta-food"?"bf-":p.mode==="beta-drink"?"bd-":p.mode==="beta"?"beta-":p.mode==="test"?"test-":"dev-")+p.id,hash=await digest(p.token),now=Date.now(),ch=await codeHash(p.code,env);
     const existing=await env.DB.prepare("SELECT token_hash,revoked FROM cloud_credentials WHERE slot=?").bind(slot).first();
     if(existing){if(!existing.revoked&&equalSecret(hash,existing.token_hash))return {ok:true,slot,installation:p.id};fail(409,"Gerätekennung bereits vergeben");}
     await env.DB.batch([
@@ -328,7 +422,7 @@ async function route(req,env){
   }
   if(path==="/v3/revoke" && req.method==="POST"){
     await credentials(req,env,true);
-    const p=await readJson(req);requireThat(p&&/^(dev|test|beta)-[a-f0-9]{32}$/.test(p.slot),"Gerät ungültig");
+    const p=await readJson(req);requireThat(p&&/^(dev|test|beta|bf|bd)-[a-f0-9]{32}$/.test(p.slot),"Gerät ungültig");
     const r=await env.DB.batch([env.DB.prepare("UPDATE cloud_credentials SET revoked=1 WHERE slot=?").bind(p.slot),env.DB.prepare("UPDATE cloud_devices SET state='error' WHERE slot=?").bind(p.slot)]);
     return {ok:true,found:r[0].meta.changes===1};
   }
