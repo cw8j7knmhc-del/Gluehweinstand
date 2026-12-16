@@ -1,0 +1,16 @@
+{
+  "name": "Veranstaltungskasse BETA",
+  "short_name": "BETAKasse",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#fff1c7",
+  "theme_color": "#752b36",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
