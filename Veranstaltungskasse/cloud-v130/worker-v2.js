@@ -76,6 +76,20 @@ function payload(p, day) {
     if(a.kind==="correct" || a.kind==="cancel"){sale(a.after,day);requireThat(a.before.id===a.after.id,"Korrekturbezug ungültig");}
     else requireThat(a.after===null || a.after===undefined,"Korrekturbezug ungültig");
   }
+  // Completed correction chains must agree with the final active snapshot.
+  const final=new Map(),active=new Map(p.history.map(t=>[t.id,t]));
+  for(const a of p.audit){
+    const id=a.before.id,previous=final.get(id);
+    if(previous && previous.kind!=="open"){
+      requireThat(previous.after&&same(previous.after,a.before),"Korrekturkette widersprüchlich");
+    }
+    if(previous&&previous.kind==="open")requireThat(same(previous.before,a.before),"Korrekturbezug widersprüchlich");
+    final.set(id,a);
+  }
+  for(const [id,a] of final){
+    requireThat(a.kind!=="open","Offene Korrektur – Upload pausiert");
+    requireThat(a.after?same(a.after,active.get(id)):!active.has(id),"Aktiver Verkauf widerspricht Korrekturprotokoll");
+  }
   return {schema:1,day,label:p.label,history:p.history,audit:p.audit};
 }
 function protect(old,next) {
@@ -109,7 +123,7 @@ function merge(rows){
       else found.set(t.id,t);
     }
   }
-  return {history: conflicts.size ? null : Array.from(found.values()),duplicateIds:Array.from(duplicates),conflictIds:Array.from(conflicts)};
+  return {history: conflicts.size ? null : Array.from(found.values()),duplicateIds:Array.from(duplicates),conflictIds:Array.from(conflicts),ownership:Array.from(owners.entries())};
 }
 async function installation(req,env,slot) {
   const id=req.headers.get("X-Installation")||"";
