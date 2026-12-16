@@ -192,7 +192,14 @@ const DELTA_DDL=[
   "CREATE TRIGGER IF NOT EXISTS cloud_records_immutable BEFORE UPDATE ON cloud_records WHEN OLD.id<>NEW.id OR OLD.device<>NEW.device OR OLD.day<>NEW.day OR NEW.revision<>OLD.revision+1 OR OLD.legacy_revision<>NEW.legacy_revision BEGIN SELECT RAISE(ABORT,'CLOUD_RECORD_IMMUTABLE'); END",
   "CREATE TRIGGER IF NOT EXISTS cloud_records_no_delete BEFORE DELETE ON cloud_records BEGIN SELECT RAISE(ABORT,'CLOUD_RECORD_IMMUTABLE'); END",
   "CREATE TRIGGER IF NOT EXISTS cloud_snapshot_delta_guard_update BEFORE UPDATE ON snapshots WHEN EXISTS (SELECT 1 FROM cloud_records WHERE device=OLD.device AND day=OLD.day) BEGIN SELECT RAISE(ABORT,'CLOUD_DELTA_ACTIVE'); END",
-  "CREATE TRIGGER IF NOT EXISTS cloud_snapshot_delta_guard_insert BEFORE INSERT ON snapshots WHEN EXISTS (SELECT 1 FROM cloud_records WHERE device=NEW.device AND day=NEW.day) BEGIN SELECT RAISE(ABORT,'CLOUD_DELTA_ACTIVE'); END"
+  "CREATE TRIGGER IF NOT EXISTS cloud_snapshot_delta_guard_insert BEFORE INSERT ON snapshots WHEN EXISTS (SELECT 1 FROM cloud_records WHERE device=NEW.device AND day=NEW.day) BEGIN SELECT RAISE(ABORT,'CLOUD_DELTA_ACTIVE'); END",
+  "CREATE TABLE IF NOT EXISTS cloud_day_state (day TEXT NOT NULL, mode TEXT NOT NULL CHECK(mode IN ('test','production')), version INTEGER NOT NULL CHECK(version>=0), PRIMARY KEY(day,mode))",
+  "CREATE TRIGGER IF NOT EXISTS cloud_day_record_insert AFTER INSERT ON cloud_records BEGIN INSERT INTO cloud_day_state(day,mode,version) VALUES(NEW.day,CASE WHEN NEW.device LIKE 'test-%' THEN 'test' ELSE 'production' END,1) ON CONFLICT(day,mode) DO UPDATE SET version=version+1; END",
+  "CREATE TRIGGER IF NOT EXISTS cloud_day_record_update AFTER UPDATE ON cloud_records BEGIN INSERT INTO cloud_day_state(day,mode,version) VALUES(NEW.day,CASE WHEN NEW.device LIKE 'test-%' THEN 'test' ELSE 'production' END,1) ON CONFLICT(day,mode) DO UPDATE SET version=version+1; END",
+  "CREATE TRIGGER IF NOT EXISTS cloud_day_snapshot_insert AFTER INSERT ON snapshots WHEN NEW.day<>'2000-01-01' BEGIN INSERT INTO cloud_day_state(day,mode,version) VALUES(NEW.day,CASE WHEN NEW.device LIKE 'test-%' THEN 'test' ELSE 'production' END,1) ON CONFLICT(day,mode) DO UPDATE SET version=version+1; END",
+  "CREATE TRIGGER IF NOT EXISTS cloud_day_snapshot_update AFTER UPDATE ON snapshots WHEN NEW.day<>'2000-01-01' BEGIN INSERT INTO cloud_day_state(day,mode,version) VALUES(NEW.day,CASE WHEN NEW.device LIKE 'test-%' THEN 'test' ELSE 'production' END,1) ON CONFLICT(day,mode) DO UPDATE SET version=version+1; END",
+  "CREATE TRIGGER IF NOT EXISTS cloud_snapshot_no_delete BEFORE DELETE ON snapshots WHEN OLD.day<>'2000-01-01' BEGIN SELECT RAISE(ABORT,'CLOUD_ARCHIVE_IMMUTABLE'); END",
+  "INSERT OR IGNORE INTO cloud_day_state(day,mode,version) SELECT day,CASE WHEN device LIKE 'test-%' THEN 'test' ELSE 'production' END,1 FROM snapshots WHERE day<>'2000-01-01' UNION SELECT day,CASE WHEN device LIKE 'test-%' THEN 'test' ELSE 'production' END,1 FROM cloud_records"
 ];
 async function route(req,env){
   const u=new URL(req.url),path=u.pathname;
@@ -245,14 +252,43 @@ async function route(req,env){
     if(legacy){const p=JSON.parse(legacy.payload),tx=p.history.find(t=>t.id===id)||null,audit=p.audit.filter(a=>a.before.id===id);if(tx||audit.length)record=recordOf(day,id,tx,audit);}
     return {revision:0,legacyRevision:legacy?legacy.revision:0,record};
   }
+  if(path==="/v4/index" && req.method==="GET"){
+    await credentials(req,env,true);const mode=modeOf(u);
+    const {results}=await env.DB.prepare("SELECT day,version FROM cloud_day_state WHERE mode=? ORDER BY day DESC LIMIT 1001").bind(mode).all();
+    return {days:results.slice(0,1000),possiblyTruncated:results.length>1000};
+  }
+  if(path==="/v4/base" && req.method==="GET"){
+    await credentials(req,env,true);
+    const day=u.searchParams.get("day"),mode=modeOf(u);
+    requireThat(validDay(day)&&day!==TEST_DAY,"Datum ungültig");
+    const result=await env.DB.batch([
+      env.DB.prepare("SELECT version FROM cloud_day_state WHERE day=? AND mode=?").bind(day,mode),
+      env.DB.prepare("SELECT device,revision,payload FROM snapshots WHERE day=? AND (device LIKE 'test-%')=? ORDER BY device LIMIT 101").bind(day,mode==="test"?1:0)
+    ]);
+    if(result[1].results.length>100)fail(409,"Zu viele Altgeräte für sichere Auswertung");
+    const records=[];
+    for(const r of result[1].results)for(const record of recordsOf(JSON.parse(r.payload)))records.push({id:record.id,device:r.device,revision:0,record});
+    return {day,version:result[0].results[0]?.version||0,records};
+  }
+  if(path==="/v4/inventory" && req.method==="GET"){
+    const slot=await credentials(req,env,false);await installation(req,env,slot);
+    const after=u.searchParams.get("after")||"";
+    requireThat(str(after,200,true),"Cursor ungültig");
+    const {results}=await env.DB.prepare("SELECT id,day,revision FROM cloud_records WHERE device=? AND id>? ORDER BY id LIMIT 101").bind(slot,after).all();
+    const page=results.slice(0,100);
+    return {records:page,next:results.length>100?page[page.length-1].id:null};
+  }
   if(path==="/v4/records" && req.method==="GET"){
     // Bounded pages; only the administrator can read revenue.
     await credentials(req,env,true);
     const day=u.searchParams.get("day"),after=u.searchParams.get("after")||"",mode=modeOf(u);
     requireThat(validDay(day)&&day!==TEST_DAY&&str(after,200,true),"Datum oder Cursor ungültig");
-    const {results}=await env.DB.prepare("SELECT id,device,revision,payload,updated_at FROM cloud_records WHERE day=? AND id>? AND (device LIKE 'test-%')=? ORDER BY id LIMIT 51").bind(day,after,mode==="test"?1:0).all();
-    const page=results.slice(0,50);
-    return {day,records:page.map(r=>({id:r.id,device:r.device,revision:r.revision,record:JSON.parse(r.payload),updated_at:r.updated_at})),next:results.length>50?page[page.length-1].id:null};
+    const q=await env.DB.batch([
+      env.DB.prepare("SELECT version FROM cloud_day_state WHERE day=? AND mode=?").bind(day,mode),
+      env.DB.prepare("SELECT id,device,revision,payload,updated_at FROM cloud_records WHERE day=? AND id>? AND (device LIKE 'test-%')=? ORDER BY id LIMIT 26").bind(day,after,mode==="test"?1:0)
+    ]);
+    const results=q[1].results,page=results.slice(0,25);
+    return {day,version:q[0].results[0]?.version||0,records:page.map(r=>({id:r.id,device:r.device,revision:r.revision,record:JSON.parse(r.payload),updated_at:r.updated_at})),next:results.length>25?page[page.length-1].id:null};
   }
 
   if(path==="/v2/setup" && req.method==="POST"){
