@@ -1,0 +1,162 @@
+// V1.3.0 cloud API prototype. Deploy only with D1 binding and secrets.
+const ORIGIN = "https://cw8j7knmhc-del.github.io";
+const MAX = 512 * 1024;
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const SLOT = /^[a-zA-Z0-9_-]{1,40}$/;
+const fail = (status, message) => { throw Object.assign(new Error(message), { status }); };
+const validDay = d => typeof d === "string" && DAY.test(d) && Number.isFinite(Date.parse(d)) && new Date(d+"T00:00:00Z").toISOString().slice(0,10) === d;
+const int = (v, min=0) => Number.isSafeInteger(v) && v >= min;
+const str = (v, max, empty=false) => typeof v==="string" && v.length<=max && (empty || v.trim().length>0);
+const requireThat = (ok, message) => { if (!ok) fail(400,message); };
+const same = (a,b) => JSON.stringify(a) === JSON.stringify(b);
+function equalSecret(a,b) {
+  if(typeof a!=="string" || typeof b!=="string" || b.length<32 || a.length!==b.length) return false;
+  let v=0; for(let i=0;i<b.length;i++) v|=a.charCodeAt(i)^b.charCodeAt(i); return v===0;
+}
+function credentials(req,env,admin) {
+  const value = req.headers.get("Authorization") || "";
+  const token = value.startsWith("Bearer ") ? value.slice(7) : "";
+  if(admin) { if(!equalSecret(token,env.ADMIN_KEY)) fail(401,"Nicht autorisiert"); return; }
+  const slot = req.headers.get("X-Device") || "";
+  let keys;
+  try { keys=JSON.parse(env.DEVICE_KEYS || "{}"); } catch { fail(503,"Konfiguration fehlt"); }
+  if(!SLOT.test(slot) || !keys || !Object.prototype.hasOwnProperty.call(keys,slot) ||
+     !equalSecret(token,keys[slot])) fail(401,"Nicht autorisiert");
+  return slot;
+}
+async function readJson(req) {
+  if(!(req.headers.get("Content-Type")||"").toLowerCase().startsWith("application/json")) fail(415,"JSON erforderlich");
+  if(Number(req.headers.get("Content-Length"))>MAX) fail(413,"Tagesexport zu groß");
+  if(!req.body) fail(400,"Leere Anfrage");
+  const reader=req.body.getReader(), chunks=[]; let n=0;
+  while(true){const {done,value}=await reader.read();if(done)break;n+=value.byteLength;if(n>MAX){await reader.cancel();fail(413,"Tagesexport zu groß");}chunks.push(value);}
+  const bytes=new Uint8Array(n);let i=0;for(const c of chunks){bytes.set(c,i);i+=c.length;}
+  try{return JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes));}catch{fail(400,"Ungültiges JSON");}
+}
+function sale(t, day) {
+  requireThat(t && str(t.id,200) && t.date===day && validDay(t.calendarDate) &&
+    str(t.localTime,20,true) && str(t.timestamp,50,true) && str(t.device,40) &&
+    str(t.profileId,100,true) && str(t.profileName,40,true) &&
+    Array.isArray(t.items) && t.items.length<=500, "Ungültiger Vorgang");
+  const ids=new Set();let sum=0;
+  for(const p of t.items){
+    requireThat(p && str(p.id,101) && !ids.has(p.id) && str(p.name,40) && str(p.category,100,true) &&
+      int(p.qty,1) && int(p.price), "Ungültige Verkaufsposition");
+    ids.add(p.id);let qty=p.qty, revenue=p.qty*p.price;
+    if(p.promos!==undefined){
+      requireThat(Array.isArray(p.promos) && p.promos.length>0 && int(p.normalQty),"Ungültige Aktion");
+      qty=p.normalQty;revenue=qty*p.price;
+      for(const a of p.promos){
+        requireThat(a && int(a.count,1) && int(a.units,1) && int(a.price),"Ungültige Aktionsposition");
+        qty+=a.count*a.units;revenue+=a.count*a.price;
+      }
+      requireThat(qty===p.qty && revenue===p.revenue,"Aktionsbeträge stimmen nicht");
+    }
+    requireThat(int(revenue),"Ungültiger Positionsbetrag");sum+=revenue;
+  }
+  requireThat(["out","back","deposit","drinkSum","tip","cash","change"].every(k=>int(t[k])) &&
+    Number.isSafeInteger(t.total) && int(sum) && t.drinkSum===sum &&
+    Number.isSafeInteger((t.out-t.back)*t.deposit) &&
+    t.total===sum+(t.out-t.back)*t.deposit+t.tip &&
+    t.cash-t.change===t.total && (t.total>0 || t.cash===0),"Vorgangsbeträge stimmen nicht");
+}
+function payload(p, day) {
+  requireThat(p && p.schema===1 && p.day===day && validDay(day) &&
+    int(p.baseRevision) && Array.isArray(p.history) && Array.isArray(p.audit) &&
+    p.history.length<=10000 && p.audit.length<=10000 && str(p.label,40),"Ungültiger Tagesexport");
+  const ids=new Set(),aids=new Set();
+  for(const t of p.history){sale(t,day);requireThat(!ids.has(t.id),"Doppelter Vorgang im Export");ids.add(t.id);}
+  for(const a of p.audit){
+    requireThat(a && str(a.id,200) && !aids.has(a.id) && str(a.at,50) &&
+      str(a.reason,200,true) && ["open","correct","void","cancel","day-delete"].includes(a.kind),
+      "Ungültiger Protokolleintrag");
+    aids.add(a.id);sale(a.before,day);
+    if(a.kind==="correct" || a.kind==="cancel"){sale(a.after,day);requireThat(a.before.id===a.after.id,"Korrekturbezug ungültig");}
+    else requireThat(a.after===null || a.after===undefined,"Korrekturbezug ungültig");
+  }
+  return {schema:1,day,label:p.label,history:p.history,audit:p.audit};
+}
+function protect(old,next) {
+  const audits=new Map(next.audit.map(a=>[a.id,a]));
+  for(const a of old.audit) if(!audits.has(a.id) || !same(audits.get(a.id),a)) fail(409,"Korrekturprotokoll fehlt oder wurde verändert");
+  const beforeAudit=new Set(old.audit.map(a=>a.id));
+  const recent=next.audit.filter(a=>!beforeAudit.has(a.id));
+  const byId=new Map(next.history.map(t=>[t.id,t]));
+  for(const t of old.history){
+    let current=byId.get(t.id);
+    if(same(t,current))continue;
+    const changes=recent.filter(a=>a.before.id===t.id);
+    let expected=t;
+    for(const a of changes){
+      if(a.kind==="open")continue;
+      if(!same(expected,a.before)) fail(409,"Korrektur passt nicht zum Cloud-Stand");
+      expected=a.after || undefined;
+    }
+    if(!same(expected,current))fail(409,"Verkauf fehlt oder wurde ohne passende Korrektur geändert");
+  }
+}
+function merge(rows){
+  const found=new Map(), conflicts=new Set(), duplicates=new Set();
+  for(const row of rows){
+    const p=JSON.parse(row.payload);
+    for(const t of p.history){
+      if(found.has(t.id)){
+        duplicates.add(t.id);
+        if(!same(found.get(t.id),t)) conflicts.add(t.id);
+      }else found.set(t.id,t);
+    }
+  }
+  // Even identical copies are reported. Do not silently choose conflicting versions.
+  return {history: conflicts.size ? null : Array.from(found.values()),duplicateIds:Array.from(duplicates),conflictIds:Array.from(conflicts)};
+}
+async function route(req,env){
+  const u=new URL(req.url),path=u.pathname;
+  if(req.method==="GET" && path==="/health") {
+    await env.DB.prepare("SELECT 1 AS ok").first();
+    return {ok:true,api:1};
+  }
+  if(path==="/v1/device" && req.method==="GET"){
+    const slot=credentials(req,env,false),day=u.searchParams.get("day");
+    requireThat(validDay(day),"Datum ungültig");
+    const row=await env.DB.prepare("SELECT revision, updated_at, count FROM snapshots WHERE device=? AND day=?").bind(slot,day).first();
+    return row || {revision:0,updated_at:null,count:0};
+  }
+  if(path==="/v1/snapshot" && req.method==="POST"){
+    const slot=credentials(req,env,false),p=await readJson(req);
+    const next=payload(p,p&&p.day),body=JSON.stringify(next),day=next.day;
+    const old=await env.DB.prepare("SELECT revision,payload FROM snapshots WHERE device=? AND day=?").bind(slot,day).first();
+    const rev=old?old.revision:0;
+    if(old && old.payload===body)return {ok:true,revision:rev,count:next.history.length,unchanged:true};
+    if(p.baseRevision!==rev)fail(409,"Cloud-Stand geändert; kein automatisches Überschreiben");
+    if(old)protect(JSON.parse(old.payload),next);
+    let result;
+    if(old)result=await env.DB.prepare("UPDATE snapshots SET revision=revision+1,payload=?,count=?,updated_at=? WHERE device=? AND day=? AND revision=?").bind(body,next.history.length,new Date().toISOString(),slot,day,rev).run();
+    else result=await env.DB.prepare("INSERT OR IGNORE INTO snapshots(device,day,revision,payload,count,updated_at) VALUES(?,?,1,?,?,?)").bind(slot,day,body,next.history.length,new Date().toISOString()).run();
+    if(result.meta.changes!==1)fail(409,"Gleichzeitige Änderung; Upload nicht übernommen");
+    return {ok:true,revision:rev+1,count:next.history.length,unchanged:false};
+  }
+  if(path==="/v1/days" && req.method==="GET"){
+    credentials(req,env,true);
+    const {results}=await env.DB.prepare("SELECT day,device,revision,count,updated_at FROM snapshots ORDER BY day DESC,device LIMIT 1000").all();
+    return {days:results,possiblyTruncated:results.length===1000};
+  }
+  if(path==="/v1/day" && req.method==="GET"){
+    credentials(req,env,true);const day=u.searchParams.get("day");
+    requireThat(validDay(day),"Datum ungültig");
+    const {results}=await env.DB.prepare("SELECT device,revision,payload,count,updated_at FROM snapshots WHERE day=? ORDER BY device LIMIT 100").bind(day).all();
+    if(results.length===100)fail(409,"Gerätelimit erreicht; Auswertung nicht vollständig");
+    const m=merge(results);
+    return {day,...m,devices:results.map(({payload,...r})=>({...r,label:JSON.parse(payload).label,audit:JSON.parse(payload).audit}))};
+  }
+  fail(404,"Nicht gefunden");
+}
+export default {async fetch(req,env){
+  const origin=req.headers.get("Origin");
+  const headers={"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Vary":"Origin"};
+  if(origin===ORIGIN)Object.assign(headers,{"Access-Control-Allow-Origin":ORIGIN,"Access-Control-Allow-Methods":"GET, POST, OPTIONS","Access-Control-Allow-Headers":"Authorization, Content-Type, X-Device","Access-Control-Max-Age":"600"});
+  const reply=(obj,status=200)=>new Response(JSON.stringify(obj),{status,headers});
+  if(origin && origin!==ORIGIN)return reply({error:"Origin nicht erlaubt"},403);
+  if(req.method==="OPTIONS")return new Response(null,{status:204,headers});
+  try{return reply(await route(req,env));}
+  catch(e){return reply({error:e.status?e.message:"Cloud-Dienst momentan nicht verfügbar"},e.status||503);}
+}};
