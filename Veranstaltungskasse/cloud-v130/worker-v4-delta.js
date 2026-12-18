@@ -216,6 +216,57 @@ function outputOrder(row,station){
   return {id:row.id,number:"B-"+row.number,reference:row.id.split("-").slice(-1)[0].slice(-8).toUpperCase(),device:tx.device,time:tx.localTime,timestamp:tx.timestamp,items:p.items,cancelled:p.cancelled,changed:p.changed,done:!p.cancelled&&row.signature===p.signature&&row.done===1,recordRevision:row.record_revision,statusRevision:row.status_revision||0};
 }
 
+
+// Close only the event the admin reviewed. Reuse the monitor's exact
+// projection, including the signature of the latest station change.
+// MAX(seq) is advanced by the existing order and output status triggers.
+const EVENT_SEQ="SELECT COALESCE(MAX(seq),0) AS seq FROM cloud_beta_feed WHERE event_id=?";
+const UNSETTLED_KASSEN=`SELECT COALESCE(d.label,c.label) AS label
+ FROM cloud_credentials c LEFT JOIN cloud_devices d ON d.slot=c.slot
+ WHERE c.slot LIKE 'beta-%' AND c.revoked=0
+ AND (c.created_at>=? OR d.last_seen>=? OR EXISTS(
+  SELECT 1 FROM cloud_beta_order_number n JOIN cloud_records r ON r.id=n.id
+  WHERE n.event_id=? AND r.device=c.slot))
+ AND (d.slot IS NULL OR d.state<>'ready' OR d.pending<>0 OR d.last_seen<? OR d.last_seen<?)`;
+function cashierArgs(event){
+  return [event.starts_at,event.starts_at,event.event_id,event.starts_at,new Date(Date.now()-75000).toISOString()];
+}
+async function checkClose(env,eventId){
+  const event=await env.DB.prepare("SELECT event_id,starts_at FROM cloud_beta_event WHERE event_id=? AND state='active'").bind(eventId).first();
+  if(!event)fail(409,"Veranstaltung nicht mehr aktiv");
+  const {seq}=await env.DB.prepare(EVENT_SEQ).bind(eventId).first();
+  let after=0,food=0,drink=0,orders=0;
+  const examples=[];
+  for(;;){
+    const {results}=await env.DB.prepare(`SELECT n.number,r.payload,
+      f.done AS food_done,f.signature AS food_signature,
+      d.done AS drink_done,d.signature AS drink_signature
+      FROM cloud_beta_order_number n
+      LEFT JOIN cloud_records r ON r.id=n.id
+      LEFT JOIN cloud_beta_output_status f ON f.event_id=n.event_id AND f.id=n.id AND f.station='food'
+      LEFT JOIN cloud_beta_output_status d ON d.event_id=n.event_id AND d.id=n.id AND d.station='drink'
+      WHERE n.event_id=? AND n.number>? ORDER BY n.number LIMIT 100`).bind(eventId,after).all();
+    for(const row of results){
+      if(!row.payload||row.number<=after)fail(409,"Bestellungen nicht vollständig prüfbar.");
+      after=row.number;
+      const rec=JSON.parse(row.payload);
+      let open=false;
+      for(const station of ["food","drink"]){
+        const p=outputProjection(rec,station);
+        if(!p||p.cancelled||(row[station+"_done"]===1&&row[station+"_signature"]===p.signature))continue;
+        if(station==="food")food++;else drink++;
+        open=true;
+      }
+      if(open){orders++;if(examples.length<6)examples.push("B-"+row.number);}
+    }
+    if(results.length<100)break;
+  }
+  if(food||drink)fail(409,"Abschluss gesperrt. Offen an der Speisenausgabe: "+food+", an der Getränkeausgabe: "+drink+". Bitte "+examples.join(", ")+(orders>6?" und weitere Aufträge":"")+" prüfen.");
+  const blocked=await env.DB.prepare(UNSETTLED_KASSEN+" LIMIT 1").bind(...cashierArgs(event)).first();
+  if(blocked)fail(409,"Abschluss gesperrt. "+blocked.label+" hat noch keinen aktuellen, vollständigen Stand gemeldet. Bitte Kassa öffnen, offene Vorgänge beenden und synchronisieren.");
+  return {event,seq};
+}
+
 const DELTA_DDL=[
   "CREATE TABLE IF NOT EXISTS cloud_records (id TEXT PRIMARY KEY, device TEXT NOT NULL, day TEXT NOT NULL, revision INTEGER NOT NULL CHECK(revision>=1), legacy_revision INTEGER NOT NULL CHECK(legacy_revision>=0), payload TEXT NOT NULL, updated_at TEXT NOT NULL)",
   "CREATE INDEX IF NOT EXISTS cloud_records_device_day ON cloud_records(device,day)",
@@ -248,7 +299,7 @@ async function route(req,env){
   const u=new URL(req.url),path=u.pathname;
   if(req.method==="GET" && path==="/health") {
     await env.DB.prepare("SELECT 1 AS ok").first();
-    return {ok:true,api:2,pairing:1,delta:1,beta:1,output:1};
+    return {ok:true,api:2,pairing:1,delta:1,beta:1,output:1,guardedClose:1,inventoryProof:1};
   }
 
   // v4 is staged only: dashboards must use the delta read API before deployment.
@@ -268,10 +319,24 @@ async function route(req,env){
     }catch(e){if(e.status)throw e;fail(409,"Es ist bereits eine Beta-Veranstaltung aktiv");}
     return {ok:true,event:{event_id:id,day:p.day,starts_at:at,state:"active"}};
   }
-  if(path==="/v5/event-close" && req.method==="POST"){
-    await credentials(req,env,true);const p=await readJson(req);requireThat(p&&str(p.event,64),"Veranstaltung ungültig");
-    const r=await env.DB.prepare("UPDATE cloud_beta_event SET state='closed' WHERE event_id=? AND state='active'").bind(p.event).run();
-    if(r.meta.changes!==1)fail(409,"Veranstaltung nicht mehr aktiv");
+
+  if(path==="/v5/event-check" && req.method==="GET"){
+    await credentials(req,env,true);
+    const id=u.searchParams.get("event");
+    requireThat(str(id,64),"Veranstaltung ungültig");
+    const {seq}=await checkClose(env,id);
+    return {ok:true,event:id,seq};
+  }
+  // Old dashboards must pass the same server-side checks as the new UI.
+  if((path==="/v5/event-close"||path==="/v5/event-close-checked") && req.method==="POST"){
+    await credentials(req,env,true);
+    const p=await readJson(req);
+    requireThat(p&&str(p.event,64),"Veranstaltung ungültig");
+    const {event,seq}=await checkClose(env,p.event);
+    if(path==="/v5/event-close-checked"&&p.checkedSeq!==seq)fail(409,"Bestellungen wurden inzwischen geändert. Bitte nochmals prüfen.");
+    const r=await env.DB.prepare("UPDATE cloud_beta_event SET state='closed' WHERE event_id=? AND state='active' AND ("+EVENT_SEQ+")=? AND NOT EXISTS ("+UNSETTLED_KASSEN+")")
+      .bind(p.event,p.event,seq,...cashierArgs(event)).run();
+    if(r.meta.changes!==1)fail(409,"Veranstaltung, Kassen- oder Ausgabestand geändert. Bitte nochmals prüfen.");
     return {ok:true};
   }
   if(path==="/v5/output" && req.method==="GET"){
@@ -368,9 +433,18 @@ async function route(req,env){
     const slot=await credentials(req,env,false);if(!slot.startsWith("beta-"))fail(403,"Einzelvorgänge nur in der Beta freigegeben");await installation(req,env,slot);
     const after=u.searchParams.get("after")||"";
     requireThat(str(after,200,true),"Cursor ungültig");
-    const {results}=await env.DB.prepare("SELECT id,day,revision FROM cloud_records WHERE device=? AND id>? ORDER BY id LIMIT 101").bind(slot,after).all();
+
+    // Bound payload work to small records. Large records are still checked
+    // individually. Never expose payloads through the inventory endpoint.
+    const proof=u.searchParams.get("proof")==="1";
+    const columns=proof?"id,day,revision,legacy_revision,CASE WHEN length(CAST(payload AS BLOB))<=16384 THEN payload END AS wire":"id,day,revision";
+    const {results}=await env.DB.prepare("SELECT "+columns+" FROM cloud_records WHERE device=? AND id>? ORDER BY id LIMIT 101").bind(slot,after).all();
     const page=results.slice(0,100);
-    return {records:page,next:results.length>100?page[page.length-1].id:null};
+    const records=proof?await Promise.all(page.map(async r=>({
+      id:r.id,day:r.day,revision:r.revision,legacyRevision:r.legacy_revision,
+      sha256:r.wire?await digest(r.wire):null
+    }))):page;
+    return {records,next:results.length>100?page[page.length-1].id:null};
   }
   if(path==="/v4/records" && req.method==="GET"){
     // Bounded pages; only the administrator can read revenue.
@@ -437,6 +511,7 @@ async function route(req,env){
     requireThat(INSTALL.test(id)&&p&&str(p.label,40),"Gerätekennung ungültig");
     await env.DB.prepare("INSERT OR IGNORE INTO cloud_devices(slot,installation,label,last_seen,state,pending) VALUES(?,?,?,?,?,0)").bind(slot,id,p.label,new Date().toISOString(),"syncing").run();
     await installation(req,env,slot);
+    if(slot.startsWith("beta-"))await env.DB.prepare("UPDATE cloud_devices SET state='syncing',last_seen=? WHERE slot=? AND installation=?").bind(new Date().toISOString(),slot,id).run();
     const {results}=await env.DB.prepare("SELECT day FROM snapshots WHERE device=? AND day<>? ORDER BY day LIMIT 1001").bind(slot,TEST_DAY).all();
     if(results.length>1000)fail(409,"Zu viele Tage für sichere Synchronisierung");
     return {ok:true,slot,installation:id,days:results.map(r=>r.day)};

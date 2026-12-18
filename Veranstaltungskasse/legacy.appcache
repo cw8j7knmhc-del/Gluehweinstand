@@ -1,7 +1,9 @@
 CACHE MANIFEST
-# veranstaltungskasse 1.2.6-r3 - iPad Offline-Cache je Variante
+# veranstaltungskasse 1.2.7 - iPad Offline-Cache je Variante
 CACHE:
+core-v127.js
 core-v126.js
+release-1-2-6-legacy.html
 release-1-2-5-legacy.html
 legacy.html
 release-1-2-4-legacy.html

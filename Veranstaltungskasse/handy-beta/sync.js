@@ -106,7 +106,8 @@ function mount(host){
  var indicator=add(d.getElementById('offline').parentNode,el('small','Cloud aus'));indicator.style.fontSize='12px';indicator.setAttribute('role','status');
  function show(v){indicator.textContent=v.state==='ready'?'Cloud ✓':v.state==='syncing'?'Cloud …':v.state==='offline'?'Cloud offline':v.state==='disabled'?'Cloud aus':'Cloud prüfen';status.textContent=v.message+' · '+v.pending+' Vorgang/Vorgänge offen'+(v.missing?' · '+v.missing+' fehlen lokal':'')+(v.missingDays?' · '+v.missingDays+' Tage fehlen':'')+(v.blocked?' · '+v.blocked+' blockiert':'')+(v.lastUpload?' · letzte Übertragung: '+new Date(v.lastUpload).toLocaleString():'');controls();}
  engine=w.VKDelta.create({now:function(){return Date.now();},online:function(){return w.navigator.onLine!==false;},snapshot:host.snapshot,checkHistory:host.checkHistory,checkAudit:host.checkAudit,request:xhr,status:show});
- function save(next){var raw=JSON.stringify(next);w.localStorage.setItem(KEY,raw);if(w.localStorage.getItem(KEY)!==raw)throw Error('Cloud-Anmeldung nicht lokal gespeichert');c=next;engine.configure(c);controls();}
+ if(host.onCommit)host.onCommit(function(){engine.wake();});
+ function save(next){var raw=JSON.stringify(next);w.localStorage.setItem(KEY,raw);if(w.localStorage.getItem(KEY)!==raw)throw Error('Cloud-Anmeldung nicht lokal gespeichert');c=next;engine.configure(c);controls();engine.wake();}
  function read(){var raw=w.localStorage.getItem(KEY),v=raw?JSON.parse(raw):null;if(v&&!cfgOK(v))throw Error('Ungültige Testkonfiguration');c=v;engine.configure(c);controls();}
  try{read();}catch(e){note.textContent='Cloud-Konfiguration nicht lesbar; Kasse bleibt lokal.';controls();}
  field.oninput=function(){field.value=field.value.replace(/\D/g,'').slice(0,6);};
@@ -128,7 +129,7 @@ function mount(host){
  function tick(){try{engine.tick();}catch(e){status.textContent='Cloud-Fehler; Kasse bleibt lokal.';indicator.textContent='Cloud prüfen';}}
  w.setInterval(tick,3000);w.addEventListener('online',function(){engine.retry();},false);
  w.addEventListener('storage',function(e){if(e.key===KEY||e.key===null){try{read();}catch(ignore){c=null;engine.configure(null);controls();}}},false);
- controls();w.setTimeout(tick,1000);
+ controls();w.setTimeout(tick,100);
 }
 w.VKCloud={group:group,createEngine:createEngine,mount:mount};
 }(window));
