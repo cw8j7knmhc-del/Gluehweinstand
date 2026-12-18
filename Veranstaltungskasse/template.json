@@ -9,8 +9,8 @@
       "id": "g1",
       "name": "Glühwein",
       "category": "Getränke",
-      "price": 400,
-      "hasDeposit": true,
+      "price": 350,
+      "hasDeposit": false,
       "color": "#852f3b",
       "actions": []
     },
@@ -18,8 +18,8 @@
       "id": "g-1797015292794-21ajuiy3xjy-gyzkkkyd2tc",
       "name": "Apfel Amaretto Punsch",
       "category": "Getränke",
-      "price": 450,
-      "hasDeposit": true,
+      "price": 400,
+      "hasDeposit": false,
       "color": "#852f3b",
       "actions": []
     },
@@ -27,8 +27,8 @@
       "id": "g2",
       "name": "Beerenpunsch",
       "category": "Getränke",
-      "price": 450,
-      "hasDeposit": true,
+      "price": 400,
+      "hasDeposit": false,
       "color": "#743b8e",
       "actions": []
     },
@@ -37,7 +37,7 @@
       "name": "Kinderpunsch",
       "category": "Getränke",
       "price": 300,
-      "hasDeposit": true,
+      "hasDeposit": false,
       "color": "#286b48",
       "actions": []
     },
@@ -45,8 +45,8 @@
       "id": "g4",
       "name": "Eierlikörpunsch",
       "category": "Getränke",
-      "price": 450,
-      "hasDeposit": true,
+      "price": 400,
+      "hasDeposit": false,
       "color": "#95701d",
       "actions": []
     },
@@ -54,8 +54,8 @@
       "id": "g5",
       "name": "Hot Aperol",
       "category": "Getränke",
-      "price": 450,
-      "hasDeposit": true,
+      "price": 400,
+      "hasDeposit": false,
       "color": "#bf531c",
       "actions": []
     },
@@ -142,7 +142,7 @@
       "name": "1/8 Wein",
       "category": "Getränke",
       "price": 250,
-      "hasDeposit": true,
+      "hasDeposit": false,
       "color": "#a13b65",
       "actions": []
     },
@@ -229,7 +229,7 @@
     },
     {
       "id": "g-1796018455028-kh7a2o45xs-9z9sqmzwbdm",
-      "name": "Käsekrainer Hot Dog",
+      "name": "Hot Dog Käsekrainer",
       "category": "Speisen",
       "price": 600,
       "hasDeposit": false,
@@ -237,8 +237,17 @@
       "actions": []
     },
     {
+      "id": "g-1797570315821-zrgras8fd08-f9o8t5k5zg",
+      "name": "Hot Dog Debreziner",
+      "category": "Speisen",
+      "price": 500,
+      "hasDeposit": false,
+      "color": "#852f3b",
+      "actions": []
+    },
+    {
       "id": "g-1796018477244-5zh25cm0bwp-lduywcong4d",
-      "name": "Hot Dog",
+      "name": "Hot Dog Frankfurter",
       "category": "Speisen",
       "price": 450,
       "hasDeposit": false,
@@ -247,11 +256,47 @@
     },
     {
       "id": "g-1796018489940-ia2wykfejfb-1rie9a0xeoh",
-      "name": "Frankfurter/Debreziner",
+      "name": "Frankfurter mit Semmel",
       "category": "Speisen",
-      "price": 450,
+      "price": 500,
       "hasDeposit": false,
       "color": "#784b3e",
+      "actions": []
+    },
+    {
+      "id": "g-1797570376102-kuhr3ly0d-evxettgao6n",
+      "name": "Debreziner mit Semmel",
+      "category": "Speisen",
+      "price": 500,
+      "hasDeposit": false,
+      "color": "#852f3b",
+      "actions": []
+    },
+    {
+      "id": "g-1797570418390-gksuhi04w7-56i7pz6i78v",
+      "name": "Schnitzel",
+      "category": "Speisen",
+      "price": 1100,
+      "hasDeposit": false,
+      "color": "#852f3b",
+      "actions": []
+    },
+    {
+      "id": "g-1797570431750-jxcogiwwt2-yyb7w1f19y",
+      "name": "Schnitzelsemmel",
+      "category": "Speisen",
+      "price": 500,
+      "hasDeposit": false,
+      "color": "#852f3b",
+      "actions": []
+    },
+    {
+      "id": "g-1797570469135-82urimaur39-vra8pyw272o",
+      "name": "Käsekrainer",
+      "category": "Speisen",
+      "price": 600,
+      "hasDeposit": false,
+      "color": "#852f3b",
       "actions": []
     }
   ],
@@ -291,8 +336,13 @@
         "g-1796018400131-q8da47fl0j8-q7k279lgczc",
         "g-1796018420396-ez5cycdp9zi-zhgadvxqfy",
         "g-1796018455028-kh7a2o45xs-9z9sqmzwbdm",
+        "g-1797570315821-zrgras8fd08-f9o8t5k5zg",
         "g-1796018477244-5zh25cm0bwp-lduywcong4d",
-        "g-1796018489940-ia2wykfejfb-1rie9a0xeoh"
+        "g-1796018489940-ia2wykfejfb-1rie9a0xeoh",
+        "g-1797570376102-kuhr3ly0d-evxettgao6n",
+        "g-1797570418390-gksuhi04w7-56i7pz6i78v",
+        "g-1797570431750-jxcogiwwt2-yyb7w1f19y",
+        "g-1797570469135-82urimaur39-vra8pyw272o"
       ],
       "category": "Speisen"
     }
