@@ -242,7 +242,7 @@
       "category": "Speisen",
       "price": 500,
       "hasDeposit": false,
-      "color": "#852f3b",
+      "color": "#bc5036",
       "actions": []
     },
     {
@@ -269,7 +269,7 @@
       "category": "Speisen",
       "price": 500,
       "hasDeposit": false,
-      "color": "#852f3b",
+      "color": "#963e40",
       "actions": []
     },
     {
@@ -278,7 +278,7 @@
       "category": "Speisen",
       "price": 1100,
       "hasDeposit": false,
-      "color": "#852f3b",
+      "color": "#af772a",
       "actions": []
     },
     {
@@ -287,7 +287,7 @@
       "category": "Speisen",
       "price": 500,
       "hasDeposit": false,
-      "color": "#852f3b",
+      "color": "#bd965a",
       "actions": []
     },
     {
@@ -296,7 +296,7 @@
       "category": "Speisen",
       "price": 600,
       "hasDeposit": false,
-      "color": "#852f3b",
+      "color": "#68513c",
       "actions": []
     }
   ],
