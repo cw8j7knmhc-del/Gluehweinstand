@@ -1,7 +1,7 @@
-const CACHE='vk-beta130-r3';const scope=new URL(self.registration.scope);const files=['index.html','core.js','sync.js','delta.js','tiles-v032.css','icon.svg','manifest.webmanifest'];function url(p){return new URL(p,scope).href;}
+const CACHE='vk-beta130-r4';const scope=new URL(self.registration.scope);const files=['index.html','core.js','sync.js','delta.js','tiles-v032.css','icon.svg','manifest.webmanifest'];function url(p){return new URL(p,scope).href;}
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(files.map(p=>new Request(url(p),{cache:'reload'})))).then(async()=>{
  const c=await caches.open(CACHE);
- for(const [name,marker] of [['index.html','V1.3.0 β3'],['core.js','veranstaltungskasse-beta-backup'],['delta.js','inventory?proof=1'],['sync.js','host.onCommit']]){
+ for(const [name,marker] of [['index.html','V1.3.0 β4'],['core.js','veranstaltungskasse-beta-backup'],['delta.js','inventory?proof=1'],['sync.js','cashierOutput']]){
   const r=await c.match(url(name));
   if(!r||!(await r.text()).includes(marker)){await caches.delete(CACHE);throw Error('Beta-Update unvollständig: '+name);}
  }

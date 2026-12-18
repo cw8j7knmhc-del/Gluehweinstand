@@ -36,14 +36,14 @@ function render(){
  });
 }
 function schedule(ms){if(timer)clearTimeout(timer);if(cred)timer=setTimeout(poll,ms);}
-function poll(){if(!cred||busy||writing||d.hidden){schedule(10000);return;}var e=epoch;busy=true;
+function poll(){if(!cred||busy||writing||d.hidden){schedule(3000);return;}var e=epoch;busy=true;
  req('GET','/v5/output?event='+encodeURIComponent(event?event.event_id:'')+'&after='+cursor,null,function(code,b){
  if(e!==epoch)return;busy=false;
  if(code===401||code===403){signout('Berechtigung fehlt oder wurde gesperrt. Neuen Code anfordern.');return;}
  if(code!==200||!b||!Array.isArray(b.orders)||!int(b.cursor,0)||typeof b.more!=='boolean'||b.orders.some(function(x){return !safeOrder(x);})||(b.event&&(!b.event.event_id||typeof b.event.day!=='string'))){failures++;setConnection(false);status('Verbindung unterbrochen. Nur zuletzt empfangene Bestellungen sichtbar. Keine Fertigmeldung möglich.',true);render();schedule(Math.min(60000,5000*Math.pow(2,Math.min(failures,4))));return;}
  if(!b.event){orders=map();event=null;cursor=0;}
  else {if(!event||event.event_id!==b.event.event_id||b.reset)orders=map();event=b.event;b.orders.forEach(function(x){if(x.removed)delete orders[x.id];else orders[x.id]=x;});cursor=b.cursor;}
- last=b.serverTime||new Date().toISOString();failures=0;setConnection(!b.more);remember();status(b.more?'Bestellungen werden nachgeladen …':cacheError?'Verbunden – Offline-Sicherung nicht möglich.':'Live · Änderungen automatisch übernommen',cacheError);render();schedule(b.more?250:5000);
+ last=b.serverTime||new Date().toISOString();failures=0;setConnection(!b.more);remember();status(b.more?'Bestellungen werden nachgeladen …':cacheError?'Verbunden – Offline-Sicherung nicht möglich.':'Live · Änderungen automatisch übernommen',cacheError);render();schedule(b.more?250:3000);
  },true);
 }
 function change(o,done){if(!cred||!online||busy||writing||!event)return;writing=true;setConnection(false);render();var e=epoch;
@@ -57,7 +57,7 @@ $('connect').onclick=function(){if(busy)return;try{var code=$('code').value.trim
  $('doneFilter').onchange=function(){showDone=this.checked;render();};$('cancelFilter').onchange=function(){showCancelled=this.checked;render();};
  $('refresh').onclick=poll;$('logout').onclick=function(){if(confirm('Gerät lokal abmelden? Für die erneute Anmeldung ist ein neuer Code nötig.'))signout();};
  $('screen').onclick=function(){var el=d.documentElement;if(el.requestFullscreen)el.requestFullscreen().catch(function(){});else if(el.webkitRequestFullscreen)el.webkitRequestFullscreen();else status('Vollbild wird vom Browser nicht unterstützt. Am iPad über den Home-Bildschirm öffnen.',false);if(w.navigator.wakeLock&&w.navigator.wakeLock.request)w.navigator.wakeLock.request('screen').then(function(){ $('screen').textContent='Bildschirm aktiv';},function(){});};
- w.addEventListener('online',poll);w.addEventListener('offline',function(){setConnection(false);status('Offline – zuletzt empfangene Bestellungen. Keine Fertigmeldungen.',true);render();});d.addEventListener('visibilitychange',function(){if(!d.hidden)poll();});
+ w.addEventListener('online',poll);w.addEventListener('pageshow',poll);w.addEventListener('focus',poll);w.addEventListener('offline',function(){setConnection(false);status('Offline – zuletzt empfangene Bestellungen. Keine Fertigmeldungen.',true);render();});d.addEventListener('visibilitychange',function(){if(!d.hidden)poll();});
  try{var c=load('.cred');if(c&&validId(c.id)&&validToken(c.token)&&c.slot===prefix+c.id){cred=c;var cache=load('.cache');if(cache&&cache.slot===c.slot&&Array.isArray(cache.orders)&&cache.orders.every(safeOrder)&&int(cache.cursor,0)){event=cache.event;cursor=cache.cursor;last=cache.last;cache.orders.forEach(function(o){if(!o.removed)orders[o.id]=o;});}}}catch(e){cacheError=true;}
  if('serviceWorker' in w.navigator)w.navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(function(){});
  render();if(cred){status('Prüfe Verbindung – angezeigte Daten zunächst nicht aktuell.',true);poll();}

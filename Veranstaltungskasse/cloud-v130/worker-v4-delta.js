@@ -192,6 +192,17 @@ async function monitorCredentials(req,env){
   if(!row||row.revoked||!equalSecret(await digest(token),row.token_hash))fail(401,"Ausgabegerät nicht autorisiert");
   return slot.startsWith("bf-")?"food":"drink";
 }
+async function outputAccess(req,env,u){
+  const requested=u.searchParams.get("station");
+  if(requested!==null){
+    requireThat(requested==="food"||requested==="drink","Ausgabe ungültig");
+    const slot=await credentials(req,env,false);
+    if(!slot.startsWith("beta-"))fail(403,"Nur Beta-Kassen");
+    await installation(req,env,slot);
+    return {station:requested,slot};
+  }
+  return {station:await monitorCredentials(req,env),slot:""};
+}
 function stationItems(tx,station){
   if(!tx)return [];
   const cat=station==="food"?"speisen":"getränke";
@@ -213,7 +224,7 @@ function outputOrder(row,station){
   const record=JSON.parse(row.payload),p=outputProjection(record,station);
   if(!p)return {id:row.id,removed:true};
   const tx=record.archive||record.audit[0].before;
-  return {id:row.id,number:"B-"+row.number,reference:row.id.split("-").slice(-1)[0].slice(-8).toUpperCase(),device:tx.device,time:tx.localTime,timestamp:tx.timestamp,items:p.items,cancelled:p.cancelled,changed:p.changed,done:!p.cancelled&&row.signature===p.signature&&row.done===1,recordRevision:row.record_revision,statusRevision:row.status_revision||0};
+  return {id:row.id,number:"B-"+row.number,reference:row.id.split("-").slice(-1)[0].slice(-12).toUpperCase(),device:tx.device,time:tx.localTime,timestamp:tx.timestamp,items:p.items,cancelled:p.cancelled,changed:p.changed,done:!p.cancelled&&row.signature===p.signature&&row.done===1,recordRevision:row.record_revision,statusRevision:row.status_revision||0,signature:p.signature};
 }
 
 
@@ -299,7 +310,7 @@ async function route(req,env){
   const u=new URL(req.url),path=u.pathname;
   if(req.method==="GET" && path==="/health") {
     await env.DB.prepare("SELECT 1 AS ok").first();
-    return {ok:true,api:2,pairing:1,delta:1,beta:1,output:1,guardedClose:1,inventoryProof:1};
+    return {ok:true,api:2,pairing:1,delta:1,beta:1,output:1,guardedClose:1,inventoryProof:1,cashierOutput:1};
   }
 
   // v4 is staged only: dashboards must use the delta read API before deployment.
@@ -340,23 +351,24 @@ async function route(req,env){
     return {ok:true};
   }
   if(path==="/v5/output" && req.method==="GET"){
-    const station=await monitorCredentials(req,env),clientEvent=u.searchParams.get("event")||"",after=Number(u.searchParams.get("after")||"0");
+    const {station,slot}=await outputAccess(req,env,u),clientEvent=u.searchParams.get("event")||"",after=Number(u.searchParams.get("after")||"0");
     requireThat(int(after)&&str(clientEvent,64,true),"Ausgabe-Cursor ungültig");
     const event=await env.DB.prepare("SELECT event_id,day,starts_at FROM cloud_beta_event WHERE state='active'").first();
     if(!event)return {event:null,orders:[],cursor:0,more:false,serverTime:new Date().toISOString()};
     const reset=clientEvent!==event.event_id,cursor=reset?0:after;
     // Feed is append-only. Every changed sale/status creates one entry in the same DB transaction.
-    const {results}=await env.DB.prepare("SELECT f.seq,f.id,n.number,r.revision AS record_revision,r.payload,s.signature,s.revision AS status_revision,s.done FROM cloud_beta_feed f JOIN cloud_beta_order_number n ON n.event_id=f.event_id AND n.id=f.id JOIN cloud_records r ON r.id=f.id LEFT JOIN cloud_beta_output_status s ON s.event_id=f.event_id AND s.id=f.id AND s.station=? WHERE f.event_id=? AND f.seq>? ORDER BY f.seq LIMIT 101").bind(station,event.event_id,cursor).all();
+    const {results}=await env.DB.prepare("SELECT f.seq,f.id,n.number,r.revision AS record_revision,r.payload,s.signature,s.revision AS status_revision,s.done FROM cloud_beta_feed f JOIN cloud_beta_order_number n ON n.event_id=f.event_id AND n.id=f.id JOIN cloud_records r ON r.id=f.id LEFT JOIN cloud_beta_output_status s ON s.event_id=f.event_id AND s.id=f.id AND s.station=? WHERE f.event_id=? AND f.seq>? AND (?='' OR r.device=?) ORDER BY f.seq LIMIT 101").bind(station,event.event_id,cursor,slot,slot).all();
     const page=results.slice(0,100);
     return {event,reset,orders:page.map(r=>outputOrder(r,station)),cursor:page.length?page[page.length-1].seq:cursor,more:results.length>100,serverTime:new Date().toISOString()};
   }
   if(path==="/v5/output" && req.method==="POST"){
-    const station=await monitorCredentials(req,env),p=await readJson(req);
+    const {station,slot}=await outputAccess(req,env,u),p=await readJson(req);
     requireThat(p&&str(p.event,64)&&str(p.id,200)&&int(p.recordRevision,1)&&int(p.statusRevision)&&typeof p.done==="boolean","Ausgabestatus ungültig");
-    const row=await env.DB.prepare("SELECT r.id,r.revision AS record_revision,r.payload,s.signature,s.revision AS status_revision,s.done FROM cloud_beta_order_number n JOIN cloud_beta_event e ON e.event_id=n.event_id AND e.state='active' JOIN cloud_records r ON r.id=n.id LEFT JOIN cloud_beta_output_status s ON s.event_id=n.event_id AND s.id=n.id AND s.station=? WHERE n.event_id=? AND n.id=?").bind(station,p.event,p.id).first();
+    const row=await env.DB.prepare("SELECT r.id,r.revision AS record_revision,r.payload,s.signature,s.revision AS status_revision,s.done FROM cloud_beta_order_number n JOIN cloud_beta_event e ON e.event_id=n.event_id AND e.state='active' JOIN cloud_records r ON r.id=n.id LEFT JOIN cloud_beta_output_status s ON s.event_id=n.event_id AND s.id=n.id AND s.station=? WHERE n.event_id=? AND n.id=? AND (?='' OR r.device=?)").bind(station,p.event,p.id,slot,slot).first();
     if(!row||row.record_revision!==p.recordRevision)fail(409,"Bestellung geändert oder Veranstaltung beendet. Neu laden.");
     const q=outputProjection(JSON.parse(row.payload),station);
     if(!q||q.cancelled)fail(409,"Bestellung storniert oder für diese Ausgabe nicht vorhanden");
+    if(slot&&p.signature!==q.signature)fail(409,"Bestellinhalt geändert. Bitte prüfen.");
     if((row.status_revision||0)!==p.statusRevision){
       if(row.signature===q.signature&&row.done===(p.done?1:0))return {ok:true,unchanged:true};
       fail(409,"Ausgabestatus bereits geändert. Neu laden.");
@@ -579,3 +591,4 @@ export default {async fetch(req,env){
   try{return reply(await route(req,env));}
   catch(e){return reply({error:e.status?e.message:"Cloud-Dienst momentan nicht verfügbar"},e.status||503);}
 }};
+

@@ -18,9 +18,9 @@ function records(history,audit){
 }
 function canonical(r){var a=r.audit[r.audit.length-1],archived=!!a&&a.kind==='day-delete';return {schema:1,day:r.day,id:r.id,active:r.active,archive:archived?a.before:r.active,audit:r.audit,archived:archived};}
 function create(o){
- var cfg=null,busy=false,epoch=0,registered=false,current=map(),acks=map(),blocked=map(),lastH=null,lastA=null,scanError='',nextAt=0,backoff=3000,heartbeatAt=0,lastHeartbeat='',lastUpload=null,lastError='',remoteDays=map(),remoteIds=map(),inventoryDone=false,inventoryCursor='',priority=map(),kickTimer=null;
+ var cfg=null,busy=false,epoch=0,registered=false,current=map(),acks=map(),blocked=map(),lastH=null,lastA=null,scanError='',nextAt=0,backoff=3000,heartbeatAt=0,lastHeartbeat='',lastLabel='',lastUpload=null,lastError='',remoteDays=map(),remoteIds=map(),inventoryDone=false,inventoryCursor='',priority=map(),kickTimer=null;
  function now(){return o.now();}
- function configure(c){if(kickTimer!==null&&w.clearTimeout)w.clearTimeout(kickTimer);epoch++;cfg=c;busy=false;registered=false;current=map();acks=map();blocked=map();lastH=null;lastA=null;scanError='';nextAt=0;backoff=3000;heartbeatAt=0;lastHeartbeat='';lastUpload=null;lastError='';remoteDays=map();remoteIds=map();inventoryDone=false;inventoryCursor='';priority=map();kickTimer=null;}
+ function configure(c){if(kickTimer!==null&&w.clearTimeout)w.clearTimeout(kickTimer);epoch++;cfg=c;busy=false;registered=false;current=map();acks=map();blocked=map();lastH=null;lastA=null;scanError='';nextAt=0;backoff=3000;heartbeatAt=0;lastHeartbeat='';lastLabel='';lastUpload=null;lastError='';remoteDays=map();remoteIds=map();inventoryDone=false;inventoryCursor='';priority=map();kickTimer=null;}
 
  // One request at a time. Drain successful work without waiting for the
  // periodic recovery timer. The epoch also invalidates delayed callbacks.
@@ -77,7 +77,7 @@ function create(o){
      var bytes=new Uint8Array(buf),hex='';
      for(var i=0;i<bytes.length;i++)hex+=('0'+bytes[i].toString(16)).slice(-2);
      if(hex===r.sha256&&current[r.id]&&current[r.id].wire===local.wire){
-      acks[r.id]={wire:local.wire,revision:r.revision,legacyRevision:r.legacyRevision};
+      delete blocked[r.id];acks[r.id]={wire:local.wire,revision:r.revision,legacyRevision:r.legacyRevision};
      }
     }).then(one,one);
    }catch(ignore){one();}
@@ -105,7 +105,7 @@ function create(o){
  function choose(list){
   var best=null,rank=-1;
   list.forEach(function(id){
-   if(blocked[id]&&blocked[id].wire===current[id].wire)return;
+   if(blocked[id]&&blocked[id].wire===current[id].wire&&now()<blocked[id].retryAt)return;
    var score=priority[id]?3:!own(remoteIds,id)?2:current[id].record.audit.length?1:0;
    if(best===null||score>rank||score===rank&&(current[id].at>current[best].at||current[id].at===current[best].at&&id>best)){
     best=id;rank=score;
@@ -116,7 +116,7 @@ function create(o){
  function tick(){
   if(!cfg||!cfg.enabled){view('disabled','Cloud pausiert. Lokal unverändert.');return;}
   if(busy)return;
-  var s=snapshot();if(s)scan(s);
+  var s=snapshot();if(s){lastLabel=s.label;scan(s);}
   if(!o.online()){view('offline','Offline – lokale Vorgänge bleiben erhalten.');return;}
   if(now()<nextAt){view('error',lastError||'Warte auf Wiederverbindung');return;}
   if(!registered){
@@ -135,11 +135,11 @@ function create(o){
    return;
   }
   var state=!s?'paused':scanError||Object.keys(blocked).length||missing().length||missingDays().length?'error':list.length?'syncing':s.checkoutOpen?'paused':'ready';
-  view(state,scanError||(!s?'Korrektur, Testmodus oder Speicherprüfung pausiert Übertragung.':state==='error'?'Nicht bestätigte oder fehlende Vorgänge – Cloud-Daten bleiben unverändert.':list.length?'Vorgänge werden nachgesendet.':s.checkoutOpen?'Offene oder geparkte Bestellung an der Kassa.':'Alle lokalen Vorgänge bestätigt.'));
+  view(state,scanError||(!s?'Korrektur, Testmodus oder Speicherprüfung pausiert Übertragung.':state==='error'?(Object.keys(blocked).map(function(k){return blocked[k].message;})[0]||'Nicht bestätigte oder fehlende Vorgänge – Cloud-Daten bleiben unverändert.'):list.length?'Vorgänge werden nachgesendet.':s.checkoutOpen?'Offene oder geparkte Bestellung an der Kassa.':'Alle lokalen Vorgänge bestätigt.'));
   // Only heartbeat transitions or every 45 seconds. Never poll for unchanged sales.
   if(now()>=heartbeatAt||state!==lastHeartbeat&&(state!=='syncing'||now()+42000>=heartbeatAt)){
    var days=map();list.forEach(function(id){days[current[id].record.day]=true;});
-   req('POST','/v2/heartbeat',{label:s?s.label:cfg.slot,state:state,pending:Object.keys(days).length},function(code,b){if(code!==200||!b||b.ok!==true)return fail(code,b);heartbeatAt=now()+45000;lastHeartbeat=state;success();});return;
+   req('POST','/v2/heartbeat',{label:s?s.label:lastLabel||'Kasse',state:state,pending:Object.keys(days).length},function(code,b){if(code!==200||!b||b.ok!==true)return fail(code,b);heartbeatAt=now()+45000;lastHeartbeat=state;success();});return;
   }
   if(!s||scanError)return;
 
@@ -148,7 +148,7 @@ function create(o){
  function send(id){
   delete priority[id];
   var item=current[id],r=item.record,wire=item.wire;
-  function reject(code,b){delete acks[id];if(code===400||code===409||code===413){blocked[id]={wire:wire,message:errorText(code,b)};heartbeatAt=0;view('error',blocked[id].message);wake();}else fail(code,b);}
+  function reject(code,b){delete acks[id];if(code===400||code===409||code===413){var old=blocked[id],attempt=old?(old.attempt||0)+1:1;blocked[id]={wire:wire,message:errorText(code,b),attempt:attempt,retryAt:code===409?now()+Math.min(60000,3000*Math.pow(2,Math.min(attempt-1,5))):Infinity};heartbeatAt=0;view('error',blocked[id].message);wake();}else fail(code,b);}
   function submit(revision,legacyRevision){
    // A correction may start while a previous network request is outstanding.
    // Never send a stale version if the same local transaction changed meanwhile.
@@ -163,7 +163,7 @@ function create(o){
   if(a){submit(a.revision,a.legacyRevision);return;}
   req('GET','/v4/record?day='+encodeURIComponent(r.day)+'&id='+encodeURIComponent(id),null,function(code,b){
    if(code!==200||!b||!int(b.revision)||!int(b.legacyRevision))return reject(code,b);
-   if(b.revision>0&&b.record&&JSON.stringify(b.record)===wire){acks[id]={wire:wire,revision:b.revision,legacyRevision:b.legacyRevision};remoteIds[id]=r.day;remoteDays[r.day]=true;success();return;}
+   if(b.revision>0&&b.record&&JSON.stringify(b.record)===wire){delete blocked[id];heartbeatAt=0;acks[id]={wire:wire,revision:b.revision,legacyRevision:b.legacyRevision};remoteIds[id]=r.day;remoteDays[r.day]=true;success();return;}
    submit(b.revision,b.legacyRevision);
   });
  }
@@ -174,3 +174,4 @@ function create(o){
 }
 w.VKDelta={records:records,canonical:canonical,create:create};
 }(window));
+
