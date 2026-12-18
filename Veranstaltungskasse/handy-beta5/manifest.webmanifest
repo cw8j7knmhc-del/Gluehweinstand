@@ -1,0 +1,16 @@
+{
+  "name": "Veranstaltungskasse Beta 5",
+  "short_name": "Beta 5",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#fff1c7",
+  "theme_color": "#752b36",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
