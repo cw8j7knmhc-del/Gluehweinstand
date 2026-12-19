@@ -63,7 +63,7 @@
       "id": "g6",
       "name": "Bier",
       "category": "Getränke",
-      "price": 300,
+      "price": 400,
       "hasDeposit": false,
       "color": "#786028",
       "actions": []
@@ -249,7 +249,7 @@
       "id": "g-1796018477244-5zh25cm0bwp-lduywcong4d",
       "name": "Hot Dog Frankfurter",
       "category": "Speisen",
-      "price": 450,
+      "price": 500,
       "hasDeposit": false,
       "color": "#b85c39",
       "actions": []
