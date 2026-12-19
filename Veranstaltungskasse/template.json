@@ -298,6 +298,15 @@
       "hasDeposit": false,
       "color": "#68513c",
       "actions": []
+    },
+    {
+      "id": "g-1797678635723-vmh1fwkfxz-5g4xgm03pjx",
+      "name": "Kaffee",
+      "category": "Getränke",
+      "price": 250,
+      "hasDeposit": false,
+      "color": "#852f3b",
+      "actions": []
     }
   ],
   "deposit": 500,
@@ -321,7 +330,8 @@
         "g-wine-125",
         "g-1795763472208-yidipmgkwl-ao971ihsgvm",
         "g-1795765662061-yl8gzamewhf-vz7bp8msly",
-        "g-1795765685654-dhuppy5sauk-gg3er29tumn"
+        "g-1795765685654-dhuppy5sauk-gg3er29tumn",
+        "g-1797678635723-vmh1fwkfxz-5g4xgm03pjx"
       ],
       "category": "Getränke"
     },
