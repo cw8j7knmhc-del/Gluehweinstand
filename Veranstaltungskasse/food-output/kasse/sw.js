@@ -1,5 +1,5 @@
 /* Separate scope. Never deletes or replaces the normal Kassa cache. */
-const CACHE='food-output-kassa-isolated-v1';
+const CACHE='food-output-kassa-isolated-v2';
 const ASSETS=['index.html','mobile.html','legacy.html','legacy-safari.html','core.js','core-safari.js','manifest.webmanifest','../boot.js','../common.js','../cashier.js','../../tiles-v032.css','../../icon.svg','../../apple-touch-icon.png'];
 const scope=new URL(self.registration.scope);
 const files=ASSETS.map(p=>new URL(p,scope).href);
