@@ -1,0 +1,12 @@
+CACHE MANIFEST
+# separate Speisenkasse 1
+CACHE:
+legacy.html
+core.js
+../common.js
+../cashier.js
+../boot.js
+../../tiles-v032.css
+../../apple-touch-icon.png
+NETWORK:
+*
